@@ -75,7 +75,8 @@ projects:
 
 Supported project keys: `path`, `type` (`library` builds a virion), `libs`
 (`src`, `version`, `branch`, `epitope`, `shade`), `includeDirs`, `includeFiles`,
-`excludeDirs`, `excludeFiles`, `stub`, `lint`, `compressBuilds`, `fullGzip`.
+`excludeDirs`, `excludeFiles`, `stub`, `lint`, `compressBuilds`, `fullGzip`,
+and `shadeVendor` (see below).
 `LICENSE` is packaged when present.
 
 ### Virions
@@ -105,11 +106,32 @@ require_once $this->getFile() . "vendor/autoload.php";
   (for example `ext-grpc` and `ext-protobuf`).
 - Composer scripts and plugins do not run. Commit generated code such as protobuf classes.
 
+### Shading Composer packages
+
+Two plugins bundling different versions of one package would otherwise share whichever
+class loads first. Enable shading to give your plugin its own copy:
+
+```yaml
+projects:
+  MyPlugin:
+    path: ""
+    shadeVendor: true            # or a list: [grpc/grpc]
+```
+
+`Grpc\BaseStub` then becomes `<YourNamespace>\vendor\Grpc\BaseStub`, and references in
+`src/`, virions and `vendor/` are rewritten. Your source files stay unchanged.
+
+- Only namespaced symbols declared by the packages are renamed. Extension classes such as
+  `Grpc\Channel`, and global polyfills, keep their names.
+- With `shadeVendor: true`, `google/protobuf` is left alone when `ext-protobuf` is required,
+  because the extension provides those classes. Naming it in a list shades it anyway and
+  uses the slower pure-PHP implementation.
+- Class names assembled at runtime from string fragments cannot be rewritten.
+- Your own generated classes (for example `GPBMetadata\...` under `src/`) are not renamed.
+
 ## Differences from Poggit
 
 - No PHPStan analysis.
-- `vendor/` namespaces are **not** shaded. Two plugins bundling different versions of the
-  same package will share whichever class is loaded first.
 - Virions are fetched from GitHub only. `vendor: raw` and `format: composer` are rejected.
 - Commit message commands (`poggit build`, `poggit skip`) are ignored. Use workflow
   triggers, or `[skip ci]`.
@@ -118,6 +140,7 @@ require_once $this->getFile() . "vendor/autoload.php";
 ## Development
 
 ```sh
+composer install
 php -d phar.readonly=0 tests/run.php
 ```
 
