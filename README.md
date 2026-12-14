@@ -1,7 +1,6 @@
 # PocketMine-MP PHAR Build
 
-A GitHub Action that builds PocketMine-MP plugin and virion PHARs the way Poggit CI did,
-using the `.poggit.yml` you already have.
+A GitHub Action that builds PocketMine-MP plugin and virion PHARs the way Poggit CI did, using the `.poggit.yml` you already have.
 
 ## Usage
 
@@ -73,22 +72,16 @@ projects:
         version: ^3.0
 ```
 
-Supported project keys: `path`, `type` (`library` builds a virion), `libs`
-(`src`, `version`, `branch`, `epitope`, `shade`), `includeDirs`, `includeFiles`,
-`excludeDirs`, `excludeFiles`, `stub`, `lint`, `compressBuilds`, `fullGzip`,
-and `shadeVendor` (see below).
-`LICENSE` is packaged when present.
+Supported project keys: `path`, `type` (`library` builds a virion), `libs` (`src`, `version`, `branch`, `epitope`, `shade`), `includeDirs`, `includeFiles`, `excludeDirs`, `excludeFiles`, `stub`, `lint`, `compressBuilds`, `fullGzip`, and `shadeVendor` (see below). `LICENSE` is packaged when present.
 
 ### Virions
 
 Poggit kept a database of virion builds. This action reads the virion's git repository instead:
 
-1. Tags satisfying `version` are tried, newest first. The `virion.yml` at that tag
-   must also satisfy `version` and the plugin's `api`.
+1. Tags satisfying `version` are tried, newest first. The `virion.yml` at that tag must also satisfy `version` and the plugin's `api`.
 2. If none does, the default branch is used and a warning names the commit.
 
-For reproducible builds, pin a tag, branch or full commit SHA with `ref:`.
-`branch:` also works. Virions declaring their own `libs` are handled recursively.
+For reproducible builds, pin a tag, branch or full commit SHA with `ref:`. `branch:` also works. Virions declaring their own `libs` are handled recursively.
 
 ### Composer
 
@@ -98,18 +91,14 @@ Runtime packages from `require` are bundled in `vendor/`. Your plugin has to loa
 require_once $this->getFile() . "vendor/autoload.php";
 ```
 
-- Without `composer.lock`, `require-dev` is removed in a temporary copy before installing.
-  Composer otherwise resolves it even with `--no-dev`, and PocketMine-MP then demands
-  extensions such as `ext-chunkutils2` that the runner does not have.
+- Without `composer.lock`, `require-dev` is removed in a temporary copy before installing. Composer otherwise resolves it even with `--no-dev`, and PocketMine-MP then demands extensions such as `ext-chunkutils2` that the runner does not have.
 - With `composer.lock`, the locked versions are installed.
-- `ext-*` requirements are not checked: your **server** must provide them
-  (for example `ext-grpc` and `ext-protobuf`).
+- `ext-*` requirements are not checked: your **server** must provide them (for example `ext-grpc` and `ext-protobuf`).
 - Composer scripts and plugins do not run. Commit generated code such as protobuf classes.
 
 ### Shading Composer packages
 
-Two plugins bundling different versions of one package would otherwise share whichever
-class loads first. Enable shading to give your plugin its own copy:
+Two plugins bundling different versions of one package would otherwise share whichever class loads first. Enable shading to give your plugin its own copy:
 
 ```yaml
 projects:
@@ -118,14 +107,10 @@ projects:
     shadeVendor: true            # or a list: [grpc/grpc]
 ```
 
-`Grpc\BaseStub` then becomes `<YourNamespace>\vendor\Grpc\BaseStub`, and references in
-`src/`, virions and `vendor/` are rewritten. Your source files stay unchanged.
+`Grpc\BaseStub` then becomes `<YourNamespace>\vendor\Grpc\BaseStub`, and references in `src/`, virions and `vendor/` are rewritten. Your source files stay unchanged.
 
-- Only namespaced symbols declared by the packages are renamed. Extension classes such as
-  `Grpc\Channel`, and global polyfills, keep their names.
-- With `shadeVendor: true`, `google/protobuf` is left alone when `ext-protobuf` is required,
-  because the extension provides those classes. Naming it in a list shades it anyway and
-  uses the slower pure-PHP implementation.
+- Only namespaced symbols declared by the packages are renamed. Extension classes such as `Grpc\Channel`, and global polyfills, keep their names.
+- With `shadeVendor: true`, `google/protobuf` is left alone when `ext-protobuf` is required, because the extension provides those classes. Naming it in a list shades it anyway and uses the slower pure-PHP implementation.
 - Class names assembled at runtime from string fragments cannot be rewritten.
 - Your own generated classes (for example `GPBMetadata\...` under `src/`) are not renamed.
 
@@ -133,8 +118,7 @@ projects:
 
 - No PHPStan analysis.
 - Virions are fetched from GitHub only. `vendor: raw` and `format: composer` are rejected.
-- Commit message commands (`poggit build`, `poggit skip`) are ignored. Use workflow
-  triggers, or `[skip ci]`.
+- Commit message commands (`poggit build`, `poggit skip`) are ignored. Use workflow triggers, or `[skip ci]`.
 - There are no build numbers, release submission or review. Use GitHub Releases.
 
 ## Development
