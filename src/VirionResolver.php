@@ -51,7 +51,7 @@ final class VirionResolver
                 continue;
             }
             if ($ref === 'HEAD') {
-                $this->reporter->warning("No tag of $owner/$repo satisfies '$constraint'; using the default branch at $sha. Set 'ref' to pin it.");
+                $this->reporter->warning("No tag of $owner/$repo satisfies '$constraint' and the plugin API(s); using the default branch at $sha. Set 'ref' to pin it.");
             }
             $this->reporter->info("Using virion {$virion->name} {$virion->version} from $owner/$repo ($ref)");
             return $virion;
