@@ -1,0 +1,4 @@
+The virion injection, .poggit.yml handling and source lints are a reimplementation
+of the behaviour of Poggit (https://github.com/poggit/poggit),
+Copyright (C) 2016-2018 Poggit, licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).
