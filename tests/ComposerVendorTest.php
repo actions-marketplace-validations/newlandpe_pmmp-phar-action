@@ -20,6 +20,7 @@ test('dev requirements with missing extensions do not block the install', functi
             ],
         ]),
     ]);
-    $files = (new ComposerVendor(new Reporter(), fixture([])))->install("$root/plugin");
+    $files = (new ComposerVendor(new Reporter(), fixture([])))->install("$root/plugin", 'demo\\');
+    same(true, str_contains($files['vendor/autoload.php'], 'ComposerAutoloaderInit' . md5('demo\\')));
     same(true, isset($files['vendor/autoload.php'], $files['vendor/t/runtime/R.php']));
 });

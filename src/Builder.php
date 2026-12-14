@@ -49,7 +49,7 @@ final class Builder
             $this->owner,
             $this->repo
         );
-        foreach ((new ComposerVendor($this->reporter, $this->workDirectory))->install($directory) as $name => $contents) {
+        foreach ((new ComposerVendor($this->reporter, $this->workDirectory))->install($directory, $manifest->namespacePrefix()) as $name => $contents) {
             $files[$name] = $contents;
         }
 

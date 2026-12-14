@@ -18,7 +18,7 @@ final class ComposerVendor
     }
 
     /** @return array<string, string> PHAR name => contents, empty when nothing is needed */
-    public function install(string $project): array
+    public function install(string $project, string $namespace): array
     {
         if (!is_file("$project/composer.json")) {
             return [];
@@ -43,9 +43,13 @@ final class ComposerVendor
                     $repository->url = "$project/{$repository->url}";
                 }
             }
-            file_put_contents("$stage/composer.json", json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
             $this->reporter->info('No composer.lock: resolving runtime requirements only');
         }
+
+        // Without this, plugins with equal requirements declare the same autoloader class.
+        $manifest->config ??= new \stdClass();
+        $manifest->config->{'autoloader-suffix'} = md5($namespace);
+        file_put_contents("$stage/composer.json", json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
         // Extensions are needed by the server that runs the PHAR, not by this runner.
         $this->run([
