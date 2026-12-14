@@ -145,3 +145,7 @@ php -d phar.readonly=0 tests/run.php
 ```
 
 Requires PHP 8.1+ with `yaml` and `zlib`, plus `git` and Composer.
+
+## License
+
+This project is licensed under the CSSM Unlimited License v2.0 (CSSM-ULv2). See the [LICENSE](LICENSE) file for details.
