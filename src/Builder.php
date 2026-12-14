@@ -1,0 +1,181 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PharAction;
+
+final class Builder
+{
+    public const VERSION = '1.0.0';
+
+    public function __construct(
+        private readonly string $root,
+        private readonly string $outputDirectory,
+        private readonly string $workDirectory,
+        private readonly Reporter $reporter,
+        private readonly Git $git,
+        private readonly string $commit = '',
+        private readonly string $owner = '',
+        private readonly string $repo = ''
+    ) {
+    }
+
+    /** @return array{name: string, version: string, path: string} */
+    public function build(ProjectConfig $project): array
+    {
+        return $project->isLibrary() ? $this->virion($project) : $this->plugin($project);
+    }
+
+    /** @return array{name: string, version: string, path: string} */
+    private function plugin(ProjectConfig $project): array
+    {
+        $directory = Paths::join($this->root, $project->path);
+        $yaml = SourceCollector::read($this->root, "{$project->path}/plugin.yml");
+        $manifest = PluginManifest::parse($yaml, $this->reporter);
+
+        $sources = SourceCollector::collect($this->root, $project);
+        if (!isset($sources[$manifest->classFile($manifest->main)])) {
+            throw new BuildException("Main class file not found: {$manifest->classFile($manifest->main)}");
+        }
+        $files = ['plugin.yml' => $yaml] + $this->lint($project, $sources, $manifest->sourcePrefix === '');
+
+        $injector = $this->injector();
+        $injector->inject(
+            $files,
+            (array) ($project->options['libs'] ?? []),
+            $manifest->apis,
+            $manifest->namespacePrefix(),
+            $manifest->sourcePrefix,
+            $this->owner,
+            $this->repo
+        );
+        foreach ((new ComposerVendor($this->reporter, $this->workDirectory))->install($directory) as $name => $contents) {
+            $files[$name] = $contents;
+        }
+
+        $stub = '<?php __HALT_COMPILER();';
+        if (isset($project->options['stub'])) {
+            $declared = (string) $project->options['stub'];
+            $absolute = str_starts_with($declared, '/');
+            $name = $absolute ? 'stub.php' : Paths::normalize($declared);
+            $files[$name] = SourceCollector::read($this->root, $absolute ? $declared : "{$project->path}/$declared");
+            $stub = '<?php require "phar://" . __FILE__ . "/" . ' . var_export($name, true) . '; __HALT_COMPILER();';
+        }
+
+        return $this->write($project, $manifest->name, $manifest->version, $files, $injector, $stub, [
+            'main' => $manifest->main,
+            'api' => $manifest->apis,
+        ]);
+    }
+
+    /** @return array{name: string, version: string, path: string} */
+    private function virion(ProjectConfig $project): array
+    {
+        $directory = Paths::join($this->root, $project->path);
+        $virion = Virion::load($directory, $project->options);
+
+        $sources = [];
+        foreach (['src', 'resources'] as $part) {
+            foreach (Paths::files("$directory/$part", $this->root) as $name => $path) {
+                $sources["$part/$name"] = [ltrim("{$project->path}/$part/$name", '/'), (string) file_get_contents($path)];
+            }
+        }
+        $files = $this->lint($project, $sources, false);
+        $files['virion.yml'] = SourceCollector::read($this->root, "{$project->path}/virion.yml");
+
+        $injector = $this->injector();
+        $injector->inject(
+            $files,
+            (array) ($project->options['libs'] ?? []),
+            $virion->apis ?? [],
+            $virion->antigen . '\\',
+            '',
+            $this->owner,
+            $this->repo
+        );
+        return $this->write($project, $virion->name, $virion->version, $files, $injector, '<?php __HALT_COMPILER();', [
+            'antigen' => $virion->antigen,
+        ]);
+    }
+
+    /**
+     * @param array<string, array{string, string}> $sources
+     * @return array<string, string>
+     */
+    private function lint(ProjectConfig $project, array $sources, bool $checkPsr): array
+    {
+        $options = $project->options['lint'] ?? true;
+        $linter = $options === false ? null : new Linter($this->reporter, is_array($options) ? $options : []);
+        $files = [];
+        foreach ($sources as $name => [$repoPath, $contents]) {
+            if (str_starts_with($name, 'src/') && str_ends_with(strtolower($name), '.php')) {
+                $linter?->lint($name, $contents, $repoPath, $checkPsr);
+            }
+            $files[$name] = $contents;
+        }
+        return $files;
+    }
+
+    private function injector(): LibraryInjector
+    {
+        $resolver = new VirionResolver($this->git, $this->reporter, $this->workDirectory);
+        return new LibraryInjector($resolver, $this->reporter, $this->commit);
+    }
+
+    /**
+     * @param array<string, string> $files
+     * @param array<string, mixed>  $extra
+     * @return array{name: string, version: string, path: string}
+     */
+    private function write(
+        ProjectConfig $project,
+        string $name,
+        string $version,
+        array $files,
+        LibraryInjector $injector,
+        string $stub,
+        array $extra
+    ): array {
+        // Shading rewrites source, so check what is actually shipped.
+        foreach ($files as $file => $contents) {
+            if (str_starts_with($file, 'src/') && str_ends_with($file, '.php')) {
+                try {
+                    \PhpToken::tokenize($contents, TOKEN_PARSE);
+                } catch (\ParseError $e) {
+                    if (($project->options['lint'] ?? true) !== false) {
+                        throw new BuildException("Syntax error in packaged file $file: {$e->getMessage()}");
+                    }
+                }
+            }
+        }
+        $injected = $injector->injected();
+        if ($injected !== []) {
+            $files['virus-infections.json'] = (string) json_encode(array_column($injected, null, 'antibody'));
+        }
+
+        $path = $this->outputDirectory . '/' . preg_replace('/[^A-Za-z0-9_.-]+/', '_', $project->name) . '.phar';
+        if (is_file($path . '.sha256')) {
+            unlink($path . '.sha256');
+        }
+        $fullGzip = $project->options['fullGzip'] ?? false;
+        PharWriter::write(
+            $path,
+            $files,
+            $extra + [
+                'name' => $name,
+                'version' => $version,
+                'builder' => 'pmmp-phar-action/' . self::VERSION,
+                'buildTime' => date(DATE_ATOM),
+                'fromCommit' => $this->commit,
+                'virions' => $injected,
+            ],
+            $stub,
+            (bool) ($project->options['compressBuilds'] ?? !$fullGzip),
+            $fullGzip === false ? 0 : (is_int($fullGzip) && $fullGzip >= 1 && $fullGzip <= 9 ? $fullGzip : 9)
+        );
+        file_put_contents("$path.sha256", hash_file('sha256', $path) . '  ' . basename($path) . "\n");
+        $this->reporter->info(sprintf('Built %s (%d files, %.1f KiB)', $path, count($files), filesize($path) / 1024));
+
+        return ['name' => $name, 'version' => $version, 'path' => $path];
+    }
+}
