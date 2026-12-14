@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: OWNER/REPOSITORY@v1
+      - uses: newlandpe/pmmp-phar-action@v1
         id: build
 
       - uses: actions/upload-artifact@v4
@@ -45,8 +45,6 @@ jobs:
         with:
           files: dist/*
 ```
-
-Replace `OWNER/REPOSITORY` with the repository this action is published from.
 
 ## Inputs
 
