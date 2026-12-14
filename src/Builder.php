@@ -49,9 +49,17 @@ final class Builder
             $this->owner,
             $this->repo
         );
-        foreach ((new ComposerVendor($this->reporter, $this->workDirectory))->install($directory, $manifest->namespacePrefix()) as $name => $contents) {
-            $files[$name] = $contents;
+        $shader = $this->vendorShader($project, $manifest->namespacePrefix());
+        $vendor = (new ComposerVendor($this->reporter, $this->workDirectory))
+            ->install($directory, $manifest->namespacePrefix(), $shader);
+        if ($shader !== null) {
+            foreach ($files as $name => $contents) {
+                if (str_ends_with($name, '.php')) {
+                    $files[$name] = $shader->shadeCode($contents, false, $name);
+                }
+            }
         }
+        $files += $vendor;
 
         $stub = '<?php __HALT_COMPILER();';
         if (isset($project->options['stub'])) {
@@ -66,6 +74,18 @@ final class Builder
             'main' => $manifest->main,
             'api' => $manifest->apis,
         ]);
+    }
+
+    private function vendorShader(ProjectConfig $project, string $namespace): ?VendorShader
+    {
+        $packages = $project->options['shadeVendor'] ?? false;
+        if ($packages === false) {
+            return null;
+        }
+        if ($packages !== true && !is_array($packages)) {
+            throw new BuildException("shadeVendor must be true, false or a list of package names");
+        }
+        return new VendorShader("{$namespace}vendor\\", $packages, $this->reporter);
     }
 
     /** @return array{name: string, version: string, path: string} */

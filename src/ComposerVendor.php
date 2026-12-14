@@ -18,7 +18,7 @@ final class ComposerVendor
     }
 
     /** @return array<string, string> PHAR name => contents, empty when nothing is needed */
-    public function install(string $project, string $namespace): array
+    public function install(string $project, string $namespace, ?VendorShader $shader = null): array
     {
         if (!is_file("$project/composer.json")) {
             return [];
@@ -59,6 +59,14 @@ final class ComposerVendor
         ]);
         if (is_dir("$stage/vendor/pocketmine/pocketmine-mp")) {
             throw new BuildException('A runtime dependency pulls in pocketmine/pocketmine-mp; move it to require-dev');
+        }
+
+        if ($shader?->shadeVendor($stage)) {
+            $this->run([
+                'composer', 'dump-autoload', '--working-dir=' . $stage, '--no-dev', '--no-scripts', '--no-plugins',
+                '--optimize', '--ignore-platform-req=ext-*', '--ignore-platform-req=lib-*',
+            ]);
+            $shader->renameFileIdentifiers($stage);
         }
 
         $files = [];
@@ -103,7 +111,7 @@ final class ComposerVendor
         $env['COMPOSER_ALLOW_SUPERUSER'] = '1';
         $process = proc_open($command, [1 => STDOUT, 2 => STDOUT], $pipes, null, $env);
         if (proc_close($process) !== 0) {
-            throw new BuildException('composer install failed; see the log above');
+            throw new BuildException("composer {$command[1]} failed; see the log above");
         }
     }
 }
