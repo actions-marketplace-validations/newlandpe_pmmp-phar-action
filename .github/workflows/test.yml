@@ -1,0 +1,35 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: yaml, zlib
+          tools: composer:v2
+          coverage: none
+      - run: php -d phar.readonly=0 tests/run.php
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        id: build
+        with:
+          path: tests/fixtures/plugin
+          strict: 'true'
+      - run: test -f "$PHAR"
+        env:
+          PHAR: ${{ steps.build.outputs.phar }}
