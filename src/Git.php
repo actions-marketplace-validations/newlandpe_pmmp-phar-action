@@ -43,13 +43,18 @@ final class Git
         $env['GIT_TERMINAL_PROMPT'] = '0';
         // The token travels in the environment, never in a URL or on the command line.
         if ($this->token !== '' && $this->baseUrl === 'https://github.com/') {
+            // The empty value drops any header set earlier: GitHub rejects two Authorization headers.
+            $headers = ['', 'AUTHORIZATION: basic ' . base64_encode("x-access-token:{$this->token}")];
             $count = (int) ($env['GIT_CONFIG_COUNT'] ?? 0);
-            $env["GIT_CONFIG_KEY_$count"] = 'http.https://github.com/.extraheader';
-            $env["GIT_CONFIG_VALUE_$count"] = 'AUTHORIZATION: basic ' . base64_encode("x-access-token:{$this->token}");
-            $env['GIT_CONFIG_COUNT'] = (string) ($count + 1);
+            foreach ($headers as $header) {
+                $env["GIT_CONFIG_KEY_$count"] = 'http.https://github.com/.extraheader';
+                $env["GIT_CONFIG_VALUE_$count"] = $header;
+                $count++;
+            }
+            $env['GIT_CONFIG_COUNT'] = (string) $count;
         }
         $errors = tmpfile();
-        $process = proc_open(['git', ...$arguments], [1 => ['pipe', 'w'], 2 => $errors], $pipes, null, $env);
+        $process = proc_open(['git', ...$arguments], [1 => ['pipe', 'w'], 2 => $errors], $pipes, sys_get_temp_dir(), $env);
         $output = (string) stream_get_contents($pipes[1]);
         fclose($pipes[1]);
         if (proc_close($process) !== 0) {
