@@ -3,6 +3,12 @@
     "description": "Build-time dependencies of the action",
     "type": "project",
     "license": "LicenseRef-CSSM-Unlimited-2.0",
+    "authors": [
+        {
+            "name": "Serhii Cherneha",
+            "email": "chernegasergiy3@gmail.com"
+        }
+    ],
     "require": {
         "php": ">=8.1",
         "nikic/php-parser": "5.6.2"
