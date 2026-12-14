@@ -1,0 +1,124 @@
+# PocketMine-MP PHAR Build
+
+A GitHub Action that builds PocketMine-MP plugin and virion PHARs the way Poggit CI did,
+using the `.poggit.yml` you already have.
+
+## Usage
+
+```yaml
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: OWNER/REPOSITORY@v1
+        id: build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phar
+          path: build/*.phar*
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: phar
+          path: dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+```
+
+Replace `OWNER/REPOSITORY` with the repository this action is published from.
+
+## Inputs
+
+| Input         | Default        | Description                                               |
+|---------------|----------------|-----------------------------------------------------------|
+| `path`        | `.`            | Project directory, only used without `.poggit.yml`        |
+| `project`     | all            | Build a single `.poggit.yml` project                      |
+| `output-dir`  | `build`        | Where the PHARs and `.sha256` files are written           |
+| `php-version` | `8.2`          | PHP used to build; match your server                      |
+| `token`       | `github.token` | Token for fetching virions, needed for private ones       |
+| `strict`      | `false`        | Fail on lint warnings                                     |
+
+Outputs: `phar`, `phars` (one path per line), `name`, `version`.
+
+## Configuration
+
+```yaml
+projects:
+  MyPlugin:
+    path: ""
+    libs:
+      - src: SOF3/await-generator/await-generator # owner/repo/project
+        version: ^3.0
+```
+
+Supported project keys: `path`, `type` (`library` builds a virion), `libs`
+(`src`, `version`, `branch`, `epitope`, `shade`), `includeDirs`, `includeFiles`,
+`excludeDirs`, `excludeFiles`, `stub`, `lint`, `compressBuilds`, `fullGzip`.
+`LICENSE` is packaged when present.
+
+### Virions
+
+Poggit kept a database of virion builds. This action reads the virion's git repository instead:
+
+1. Tags satisfying `version` are tried, newest first. The `virion.yml` at that tag
+   must also satisfy `version` and the plugin's `api`.
+2. If none does, the default branch is used and a warning names the commit.
+
+For reproducible builds, pin a tag, branch or full commit SHA with `ref:`.
+`branch:` also works. Virions declaring their own `libs` are handled recursively.
+
+### Composer
+
+Runtime packages from `require` are bundled in `vendor/`. Your plugin has to load them:
+
+```php
+require_once $this->getFile() . "vendor/autoload.php";
+```
+
+- Without `composer.lock`, `require-dev` is removed in a temporary copy before installing.
+  Composer otherwise resolves it even with `--no-dev`, and PocketMine-MP then demands
+  extensions such as `ext-chunkutils2` that the runner does not have.
+- With `composer.lock`, the locked versions are installed.
+- `ext-*` requirements are not checked: your **server** must provide them
+  (for example `ext-grpc` and `ext-protobuf`).
+- Composer scripts and plugins do not run. Commit generated code such as protobuf classes.
+
+## Differences from Poggit
+
+- No PHPStan analysis.
+- `vendor/` namespaces are **not** shaded. Two plugins bundling different versions of the
+  same package will share whichever class is loaded first.
+- Virions are fetched from GitHub only. `vendor: raw` and `format: composer` are rejected.
+- Commit message commands (`poggit build`, `poggit skip`) are ignored. Use workflow
+  triggers, or `[skip ci]`.
+- There are no build numbers, release submission or review. Use GitHub Releases.
+
+## Development
+
+```sh
+php -d phar.readonly=0 tests/run.php
+```
+
+Requires PHP 8.1+ with `yaml` and `zlib`, plus `git` and Composer.
