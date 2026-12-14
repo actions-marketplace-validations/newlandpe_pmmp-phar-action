@@ -42,6 +42,9 @@ final class LibraryInjector
             if (($lib['format'] ?? 'virion') !== 'virion') {
                 throw new BuildException("Unsupported lib format '{$lib['format']}'; declare Composer packages in composer.json");
             }
+            if (($lib['vendor'] ?? 'poggit-project') === 'raw') {
+                throw new BuildException("'vendor: raw' is not supported (Poggit had it disabled); point 'src' at owner/repo/project");
+            }
             $virion = $this->resolver->resolve($lib, $pluginApis, $owner, $repo);
             if (isset($seen[$virion->antigen])) {
                 $this->reporter->warning("Virion {$virion->antigen} is declared twice; keeping the first");
