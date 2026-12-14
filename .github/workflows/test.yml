@@ -19,6 +19,7 @@ jobs:
           extensions: yaml, zlib
           tools: composer:v2
           coverage: none
+      - run: composer install --no-interaction --no-progress
       - run: php -d phar.readonly=0 tests/run.php
 
   action:

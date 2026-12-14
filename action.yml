@@ -55,6 +55,12 @@ runs:
         tools: composer:v2
         coverage: none
 
+    - name: Install the builder's dependencies
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: composer install --working-dir="$ACTION_PATH" --no-dev --no-interaction --no-progress
+
     - name: Build PHAR
       id: build
       shell: bash
