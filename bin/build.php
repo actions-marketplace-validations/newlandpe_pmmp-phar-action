@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+use PharAction\BuildException;
+use PharAction\Builder;
+use PharAction\Git;
+use PharAction\Paths;
+use PharAction\ProjectConfig;
+use PharAction\Reporter;
+use PharAction\Yaml;
+
+require __DIR__ . '/../src/autoload.php';
+
+$input = static fn (string $name, string $default = ''): string => getenv("INPUT_$name") ?: $default;
+$reporter = new Reporter();
+$work = (getenv('RUNNER_TEMP') ?: sys_get_temp_dir()) . '/pmmp-phar-' . bin2hex(random_bytes(6));
+
+try {
+    $root = realpath(getenv('GITHUB_WORKSPACE') ?: (string) getcwd());
+    mkdir($work, 0700, true);
+
+    $projects = ProjectConfig::load($root);
+    if ($projects === []) {
+        $path = Paths::normalize($input('PATH'));
+        $directory = Paths::join($root, $path);
+        $manifest = is_file("$directory/virion.yml") ? 'virion' : 'plugin';
+        $name = (string) (Yaml::file("$directory/$manifest.yml")['name'] ?? '');
+        $projects = [new ProjectConfig($name, $path, $manifest === 'virion' ? ['type' => 'library'] : [])];
+    }
+    $wanted = $input('PROJECT');
+    if ($wanted !== '') {
+        $projects = array_values(array_filter($projects, static fn (ProjectConfig $p): bool => $p->name === $wanted));
+        if ($projects === []) {
+            throw new BuildException("No project named '$wanted' in .poggit.yml");
+        }
+    }
+
+    $output = $input('OUTPUT_DIR', 'build');
+    if (!str_starts_with($output, '/')) {
+        $output = "$root/$output";
+    }
+    [$owner, $repo] = array_pad(explode('/', (string) getenv('GITHUB_REPOSITORY'), 2), 2, '');
+    $builder = new Builder(
+        $root,
+        rtrim($output, '/'),
+        $work,
+        $reporter,
+        new Git('https://github.com/', $input('TOKEN')),
+        (string) getenv('GITHUB_SHA'),
+        $owner,
+        $repo
+    );
+
+    $built = [];
+    foreach ($projects as $project) {
+        $reporter->info("::group::Build {$project->name}");
+        $built[] = $builder->build($project);
+        $reporter->info('::endgroup::');
+    }
+
+    if ($input('STRICT') === 'true' && $reporter->warnings() !== []) {
+        throw new BuildException(count($reporter->warnings()) . ' warning(s) with strict mode enabled');
+    }
+
+    $outputs = getenv('GITHUB_OUTPUT');
+    if ($outputs !== false) {
+        $delimiter = 'EOF_' . bin2hex(random_bytes(8));
+        $single = static fn (string $value): string => str_replace(["\r", "\n"], '', $value);
+        file_put_contents($outputs, implode("\n", [
+            'phar=' . $single($built[0]['path']),
+            'name=' . $single($built[0]['name']),
+            'version=' . $single($built[0]['version']),
+            "phars<<$delimiter",
+            ...array_column($built, 'path'),
+            $delimiter,
+        ]) . "\n", FILE_APPEND);
+    }
+} catch (BuildException $e) {
+    $reporter->error($e->getMessage());
+    exit(1);
+} finally {
+    Paths::remove($work);
+}
