@@ -1,5 +1,5 @@
 {
-    "name": "pmmp-phar-action/builder",
+    "name": "newlandpe/pmmp-phar-action",
     "description": "Build-time dependencies of the action",
     "type": "project",
     "license": "proprietary",
