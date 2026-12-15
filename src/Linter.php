@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PharAction;
+namespace ChernegaSergiy\PharAction;
 
 /** Poggit's source lints. Syntax errors fail the build; the rest are warnings. */
 final class Linter

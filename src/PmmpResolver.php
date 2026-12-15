@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PharAction;
+namespace ChernegaSergiy\PharAction;
 
 /** Resolves and caches a PocketMine-MP PHAR matching the project's declared API. */
 final class PmmpResolver

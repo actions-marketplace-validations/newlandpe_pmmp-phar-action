@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PharAction;
+namespace ChernegaSergiy\PharAction;
 
 /** A virion checked out on disk. */
 final class Virion

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PharAction;
+namespace ChernegaSergiy\PharAction;
 
 /** Resolves external plugin dependencies (depend/softdepend) for PHPStan analysis. */
 final class PluginDepResolver

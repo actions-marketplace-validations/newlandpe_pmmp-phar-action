@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PharAction;
+namespace ChernegaSergiy\PharAction;
 
 /** The subset of Composer version constraints used in .poggit.yml. */
 final class Semver

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PharAction;
+namespace ChernegaSergiy\PharAction;
 
 /** Runs PHPStan against a project with PocketMine-MP, virions and Composer dependencies. */
 final class PhpStan

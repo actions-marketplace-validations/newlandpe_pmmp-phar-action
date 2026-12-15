@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PharAction;
+namespace ChernegaSergiy\PharAction;
 
 /** Renders build results, virions, and lint/PHPStan findings for GitHub Job Summary. */
 final class JobSummary

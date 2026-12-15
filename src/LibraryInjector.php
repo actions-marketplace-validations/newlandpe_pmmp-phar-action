@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PharAction;
+namespace ChernegaSergiy\PharAction;
 
 /** Adds the `libs` of a project to its files, shaded under the project's namespace. */
 final class LibraryInjector

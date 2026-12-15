@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-use PharAction\BuildException;
-use PharAction\Builder;
-use PharAction\Git;
-use PharAction\JobSummary;
-use PharAction\Paths;
-use PharAction\PhpStan;
-use PharAction\PluginDepResolver;
-use PharAction\PmmpResolver;
-use PharAction\ProjectConfig;
-use PharAction\Reporter;
-use PharAction\Yaml;
+use ChernegaSergiy\PharAction\BuildException;
+use ChernegaSergiy\PharAction\Builder;
+use ChernegaSergiy\PharAction\Git;
+use ChernegaSergiy\PharAction\JobSummary;
+use ChernegaSergiy\PharAction\Paths;
+use ChernegaSergiy\PharAction\PhpStan;
+use ChernegaSergiy\PharAction\PluginDepResolver;
+use ChernegaSergiy\PharAction\PmmpResolver;
+use ChernegaSergiy\PharAction\ProjectConfig;
+use ChernegaSergiy\PharAction\Reporter;
+use ChernegaSergiy\PharAction\Yaml;
 
 require __DIR__ . '/../vendor/autoload.php';
 

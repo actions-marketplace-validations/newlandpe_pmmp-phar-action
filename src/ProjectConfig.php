@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PharAction;
+namespace ChernegaSergiy\PharAction;
 
 /** One entry of the `projects` map in .poggit.yml. */
 final class ProjectConfig

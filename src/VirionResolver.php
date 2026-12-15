@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PharAction;
+namespace ChernegaSergiy\PharAction;
 
 /**
  * Replaces Poggit's virion build database with git: the newest tag satisfying

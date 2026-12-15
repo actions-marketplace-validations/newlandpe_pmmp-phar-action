@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PharAction;
+namespace ChernegaSergiy\PharAction;
 
 /** Selects a plugin's files with the include and exclude rules of .poggit.yml. */
 final class SourceCollector
