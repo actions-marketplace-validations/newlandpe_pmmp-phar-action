@@ -48,14 +48,19 @@ jobs:
 
 ## Inputs
 
-| Input         | Default        | Description                                               |
-|---------------|----------------|-----------------------------------------------------------|
-| `path`        | `.`            | Project directory, only used without `.poggit.yml`        |
-| `project`     | all            | Build a single `.poggit.yml` project                      |
-| `output-dir`  | `build`        | Where the PHARs and `.sha256` files are written           |
-| `php-version` | `8.2`          | PHP used to build; match your server                      |
-| `token`       | `github.token` | Token for fetching virions, needed for private ones       |
-| `strict`      | `false`        | Fail on lint warnings                                     |
+| Input            | Default            | Description                                               |
+|------------------|--------------------|-----------------------------------------------------------|
+| `path`           | `.`                | Project directory, only used without `.poggit.yml`        |
+| `project`        | all                | Build a single `.poggit.yml` project                      |
+| `output-dir`     | `build`            | Where the PHARs and `.sha256` files are written           |
+| `php-version`    | `8.2`              | PHP used to build; match your server                      |
+| `token`          | `github.token`     | Token for fetching virions, needed for private ones       |
+| `strict`         | `false`            | Fail on lint warnings                                     |
+| `phpstan`        | `true`             | Run PHPStan static analysis on each project               |
+| `phpstan-level`  | `5`                | Default PHPStan rule level without `phpstan.neon`         |
+| `phpstan-config` |                    | Path to a custom PHPStan configuration file               |
+| `pmmp-version`   | latest for `api`   | PocketMine-MP release tag or PHAR path for PHPStan        |
+| `php-extensions` |                    | Extra PHP extensions for `setup-php`, comma-separated     |
 
 Outputs: `phar`, `phars` (one path per line), `name`, `version`.
 
@@ -112,9 +117,17 @@ projects:
 - Class names assembled at runtime from string fragments cannot be rewritten.
 - Your own generated classes (for example `GPBMetadata\...` under `src/`) are not renamed.
 
+### PHPStan
+
+Static analysis runs on every project before virion and Composer shading, reporting findings as warnings (which fail the build when `strict: 'true'`).
+
+- **PocketMine-MP & extensions**: The latest `PocketMine-MP.phar` release matching the project's `api` is downloaded and cached automatically, alongside bundled stubs for PocketMine-MP's C extensions (`pmmpthread`, `chunkutils2`, `encoding`, `leveldb`, `crypto`, `morton`, `igbinary`, `libdeflate`, `xxhash`). Override the version or path with `pmmp-version`.
+- **Virions & Composer**: Unshaded virions from `libs` and runtime packages from `composer.json` are included automatically so their types resolve during analysis.
+- **Configuration**: If the project contains `phpstan.neon` or `phpstan.neon.dist` (or `phpstan-config` is set), its rules, `level`, and `ignoreErrors` are used; otherwise `phpstan-level` (default `5`) applies to `src/`.
+- **Disabling**: Set `phpstan: 'false'` in the workflow, or disable per project in `.poggit.yml` with `lint: { phpstan: false }` (or `lint: false`).
+
 ## Differences from Poggit
 
-- No PHPStan analysis.
 - Virions are fetched from GitHub only. `vendor: raw` and `format: composer` are rejected.
 - Commit message commands (`poggit build`, `poggit skip`) are ignored. Use workflow triggers, or `[skip ci]`.
 - There are no build numbers, release submission or review. Use GitHub Releases.
