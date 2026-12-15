@@ -5,6 +5,7 @@ declare(strict_types=1);
 use PharAction\BuildException;
 use PharAction\Builder;
 use PharAction\Git;
+use PharAction\JobSummary;
 use PharAction\Paths;
 use PharAction\PhpStan;
 use PharAction\PluginDepResolver;
@@ -18,6 +19,9 @@ require __DIR__ . '/../src/autoload.php';
 $input = static fn (string $name, string $default = ''): string => getenv("INPUT_$name") ?: $default;
 $reporter = new Reporter();
 $work = (getenv('RUNNER_TEMP') ?: sys_get_temp_dir()) . '/pmmp-phar-' . bin2hex(random_bytes(6));
+$built = [];
+$failure = null;
+$exitCode = 0;
 
 try {
     $root = realpath(getenv('GITHUB_WORKSPACE') ?: (string) getcwd());
@@ -87,7 +91,6 @@ try {
         $allProjects
     );
 
-    $built = [];
     foreach ($projects as $project) {
         $reporter->info("::group::Build {$project->name}");
         $built[] = $builder->build($project);
@@ -115,8 +118,18 @@ try {
         ]) . "\n", FILE_APPEND);
     }
 } catch (BuildException $e) {
-    $reporter->error($e->getMessage());
-    exit(1);
+    $failure = $e->getMessage();
+    $reporter->error($failure);
+    $exitCode = 1;
 } finally {
+    if ($input('SUMMARY', 'true') !== 'false') {
+        $summaryPath = getenv('GITHUB_STEP_SUMMARY');
+        if ($summaryPath !== false && $summaryPath !== '' && ($built !== [] || $failure !== null)) {
+            JobSummary::write($summaryPath, $built, $failure);
+        }
+    }
     Paths::remove($work);
+}
+if ($exitCode !== 0) {
+    exit($exitCode);
 }
