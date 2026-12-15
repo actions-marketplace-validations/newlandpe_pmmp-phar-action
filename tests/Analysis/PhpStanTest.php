@@ -595,4 +595,45 @@ final class PhpStanTest extends TestCase
 
         self::assertSame([], $reporter->warnings());
     }
+
+    public function testAnalysesReadonlyClassWithRunningPhpVersionInsteadOfActionPlatform(): void
+    {
+        if (PHP_VERSION_ID < 80200) {
+            self::markTestSkipped('Requires PHP 8.2+');
+        }
+
+        $pmmp = $this->fixture() . '/PocketMine-MP.phar';
+        $this->mockPocketMinePhar($pmmp);
+
+        $root = $this->fixture([
+            'src/demo/Payload.php' => <<<'PHP'
+                <?php
+                declare(strict_types=1);
+                namespace demo;
+                final readonly class Payload {
+                    public function __construct(public string $name) {}
+                }
+                PHP,
+        ]);
+
+        $reporter = new Reporter();
+        $phpstan = new PhpStan(
+            new PmmpResolver(new Git(), $reporter, $this->fixture()),
+            $reporter,
+            $root,
+            $this->fixture(),
+            '5',
+            '',
+            $pmmp
+        );
+
+        ob_start();
+        try {
+            $phpstan->analyse($root, ['5.0.0']);
+        } finally {
+            ob_end_clean();
+        }
+
+        self::assertSame([], $reporter->warnings());
+    }
 }

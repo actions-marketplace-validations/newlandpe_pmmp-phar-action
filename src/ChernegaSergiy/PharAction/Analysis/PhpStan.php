@@ -118,6 +118,7 @@ final class PhpStan
         $lines = ['parameters:'];
         $level = trim($this->defaultLevel);
         $lines[] = "\tlevel: " . (ctype_digit($level) || $level === 'max' ? $level : self::neonString($level));
+        $lines[] = "\tphpVersion: " . PHP_VERSION_ID;
         if (!$this->declaresPaths($userConfig) && is_dir($srcDirectory)) {
             $lines[] = "\tpaths:";
             $lines[] = "\t\t- " . self::neonString($srcDirectory);
