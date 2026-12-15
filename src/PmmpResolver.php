@@ -12,6 +12,8 @@ final class PmmpResolver
     /** @var list<string>|null */
     private ?array $tagsCache = null;
 
+    private ?string $lastLabel = null;
+
     public function __construct(
         private readonly Git $git,
         private readonly Reporter $reporter,
@@ -26,7 +28,9 @@ final class PmmpResolver
     public function resolve(array $apis, string $override = ''): string
     {
         if ($override !== '' && (is_file($override) || is_dir($override))) {
-            return (string) realpath($override);
+            $resolved = (string) realpath($override);
+            $this->lastLabel = basename($resolved);
+            return $resolved;
         }
         if ($override !== '') {
             $tag = self::normalizeTagOverride($override);
@@ -76,6 +80,11 @@ final class PmmpResolver
         return 'pmmp-phar-v1-' . implode('_', $tags);
     }
 
+    public function lastLabel(): ?string
+    {
+        return $this->lastLabel;
+    }
+
     public static function autoloadFile(string $pmmpPath): string
     {
         $autoload = is_dir($pmmpPath) ? "$pmmpPath/vendor/autoload.php" : "phar://$pmmpPath/vendor/autoload.php";
@@ -114,6 +123,7 @@ final class PmmpResolver
 
     private function logResolved(string $tag, bool $cached): void
     {
+        $this->lastLabel = $tag . ($cached ? ' (cached)' : ' (downloaded)');
         $action = $cached ? 'Using cached' : 'Downloaded';
         $this->reporter->info("$action PocketMine-MP $tag for PHPStan");
     }

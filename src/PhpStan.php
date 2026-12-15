@@ -54,6 +54,11 @@ final class PhpStan
         return $this->report($output['stdout'], $output['stderr'], $output['exit']);
     }
 
+    public function lastPmmpLabel(): ?string
+    {
+        return $this->pmmp->lastLabel();
+    }
+
     private function findConfig(string $projectDirectory): ?string
     {
         if ($this->configOverride !== '') {
