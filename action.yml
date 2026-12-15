@@ -103,7 +103,7 @@ runs:
 
     - name: Cache PocketMine-MP PHAR
       if: inputs.phpstan != 'false' && inputs.pmmp-cache != 'false' && steps.pmmp-cache.outputs.skip != 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ${{ runner.temp }}/pmmp-phar-cache
         key: ${{ steps.pmmp-cache.outputs.key }}
