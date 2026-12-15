@@ -2,22 +2,30 @@
 
 declare(strict_types=1);
 
+namespace PharAction\Tests;
+
 use PharAction\Shader;
 
-test('qualified references are shaded', function (): void {
-    same(
-        '<?php namespace P\libs\A\B; use P\libs\A\B\C; new \P\libs\A\B\D(); use A\Bee; "A\B";',
-        Shader::shade('<?php namespace A\B; use A\B\C; new \A\B\D(); use A\Bee; "A\B";', 'A\B', 'P\libs\A\B')
-    );
-});
+final class ShaderTest extends TestCase
+{
+    public function testQualifiedReferencesAreShaded(): void
+    {
+        self::assertSame(
+            '<?php namespace P\libs\A\B; use P\libs\A\B\C; new \P\libs\A\B\D(); use A\Bee; "A\B";',
+            Shader::shade('<?php namespace A\B; use A\B\C; new \A\B\D(); use A\Bee; "A\B";', 'A\B', 'P\libs\A\B')
+        );
+    }
 
-test('single-segment namespaces are shaded', function (): void {
-    same(
-        '<?php namespace P\libs\Lib; function Lib() {}',
-        Shader::shade('<?php namespace Lib; function Lib() {}', 'Lib', 'P\libs\Lib')
-    );
-});
+    public function testSingleSegmentNamespacesAreShaded(): void
+    {
+        self::assertSame(
+            '<?php namespace P\libs\Lib; function Lib() {}',
+            Shader::shade('<?php namespace Lib; function Lib() {}', 'Lib', 'P\libs\Lib')
+        );
+    }
 
-test('double mode also rewrites escaped strings', function (): void {
-    same('"P\\\\A\\\\B"', Shader::shade('"A\\\\B"', 'A\B', 'P\A\B', Shader::DOUBLE));
-});
+    public function testDoubleModeAlsoRewritesEscapedStrings(): void
+    {
+        self::assertSame('"P\\\\A\\\\B"', Shader::shade('"A\\\\B"', 'A\B', 'P\A\B', Shader::DOUBLE));
+    }
+}
