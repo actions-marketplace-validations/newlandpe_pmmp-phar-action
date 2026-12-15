@@ -105,7 +105,8 @@ final class PhpStan
             }
             throw new BuildException("PHPStan config not found: {$this->configOverride}");
         }
-        foreach (['phpstan.neon', 'phpstan.neon.dist'] as $name) {
+        // The same names, in the same order, that PHPStan itself looks for.
+        foreach (['phpstan.neon', 'phpstan.neon.dist', 'phpstan.dist.neon'] as $name) {
             if (is_file("$projectDirectory/$name")) {
                 return "$projectDirectory/$name";
             }

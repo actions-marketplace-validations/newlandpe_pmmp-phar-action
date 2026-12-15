@@ -12,6 +12,7 @@ use ChernegaSergiy\PharAction\Phar\PharWriter;
 use ChernegaSergiy\PharAction\Reporting\Reporter;
 use ChernegaSergiy\PharAction\Support\Git;
 use ChernegaSergiy\PharAction\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class PhpStanTest extends TestCase
 {
@@ -544,13 +545,24 @@ final class PhpStanTest extends TestCase
         self::assertStringContainsString('checkedCall', $warnings[0]);
     }
 
-    public function testExplicitTopLevelPathsInProjectConfigAreRespected(): void
+    /** @return array<string, array{string}> */
+    public static function projectConfigNames(): array
+    {
+        return [
+            'phpstan.neon' => ['phpstan.neon'],
+            'phpstan.neon.dist' => ['phpstan.neon.dist'],
+            'phpstan.dist.neon' => ['phpstan.dist.neon'],
+        ];
+    }
+
+    #[DataProvider('projectConfigNames')]
+    public function testExplicitTopLevelPathsInProjectConfigAreRespected(string $configName): void
     {
         $pmmp = $this->fixture() . '/PocketMine-MP.phar';
         $this->mockPocketMinePhar($pmmp);
 
         $root = $this->fixture([
-            'phpstan.neon' => "parameters:\n\tpaths:\n\t\t- custom\n",
+            $configName => "parameters:\n\tpaths:\n\t\t- custom\n",
             'src/demo/Outside.php' => <<<'PHP'
                 <?php
                 declare(strict_types=1);
