@@ -6,7 +6,7 @@ namespace PharAction;
 
 final class Builder
 {
-    public const VERSION = '1.4.1';
+    public const VERSION = '1.4.2';
 
     /**
      * @param list<string|array<string, mixed>> $extraDeps
