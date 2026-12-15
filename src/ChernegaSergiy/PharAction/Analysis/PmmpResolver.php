@@ -237,6 +237,14 @@ final class PmmpResolver
 
     private static function isValidPhar(string $path): bool
     {
-        return is_file($path) && filesize($path) > 0 && @is_file("phar://$path/vendor/autoload.php");
+        if (!is_file($path) || filesize($path) === 0) {
+            return false;
+        }
+        try {
+            $phar = new \Phar($path);
+            return isset($phar['vendor/autoload.php']);
+        } catch (\UnexpectedValueException|\PharException) {
+            return false;
+        }
     }
 }

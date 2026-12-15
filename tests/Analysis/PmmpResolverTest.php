@@ -139,6 +139,47 @@ final class PmmpResolverTest extends TestCase
         self::assertStringContainsString('fresh', (string) file_get_contents(PmmpResolver::autoloadFile($resolved)));
     }
 
+    public function testTamperedSignatureCachedPharIsReplacedByFreshDownload(): void
+    {
+        $remote = $this->fixture();
+        $this->gitRepository($remote, 'pmmp/PocketMine-MP', ['README.md' => 'pmmp'], ['5.24.0']);
+
+        $downloads = $this->fixture();
+        $assetDir = "$downloads/pmmp/PocketMine-MP/releases/download/5.24.0";
+        mkdir($assetDir, 0777, true);
+        PharWriter::write(
+            "$assetDir/PocketMine-MP.phar",
+            ['vendor/autoload.php' => "<?php // fresh-signed\n"],
+            ['name' => 'PocketMine-MP'],
+            '<?php __HALT_COMPILER();',
+            false
+        );
+
+        $cache = $this->fixture();
+        $cachedPath = "$cache/PocketMine-MP-5.24.0.phar";
+        $raw = (string) file_get_contents("$assetDir/PocketMine-MP.phar");
+        // Flip a byte inside the trailing SHA-256 signature (before the 8-byte signature footer).
+        $pos = strlen($raw) - 12;
+        $raw[$pos] = chr(ord($raw[$pos]) ^ 0xff);
+        file_put_contents($cachedPath, $raw);
+
+        $resolver = new PmmpResolver(
+            new Git("file://$remote"),
+            new Reporter(),
+            $cache,
+            downloadBaseUrl: "file://$downloads"
+        );
+        ob_start();
+        try {
+            $resolved = $resolver->resolve(['5.0.0']);
+        } finally {
+            ob_end_clean();
+        }
+
+        self::assertSame($cachedPath, $resolved);
+        self::assertStringContainsString('fresh-signed', (string) file_get_contents(PmmpResolver::autoloadFile($resolved)));
+    }
+
     public function testPmmpCacheKeyScriptEmitsCacheKeyOrSkipForDisabledAndLocalBuilds(): void
     {
         $runHelper = function (string $workspace, array $extraEnv): string {
