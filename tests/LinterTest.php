@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction\Tests;
 
+use ChernegaSergiy\PharAction\Analysis\Linter;
 use ChernegaSergiy\PharAction\BuildException;
-use ChernegaSergiy\PharAction\Linter;
-use ChernegaSergiy\PharAction\Reporter;
+use ChernegaSergiy\PharAction\Reporting\Reporter;
 
 final class LinterTest extends TestCase
 {

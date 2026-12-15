@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction;
+namespace ChernegaSergiy\PharAction\Analysis;
 
+use ChernegaSergiy\PharAction\BuildException;
+use ChernegaSergiy\PharAction\Reporting\Reporter;
+use ChernegaSergiy\PharAction\Support\Git;
+use ChernegaSergiy\PharAction\Support\Semver;
 /** Resolves and caches a PocketMine-MP PHAR matching the project's declared API. */
 final class PmmpResolver
 {

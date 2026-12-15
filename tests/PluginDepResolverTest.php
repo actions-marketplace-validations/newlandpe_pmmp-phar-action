@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\Git;
-use ChernegaSergiy\PharAction\PharWriter;
-use ChernegaSergiy\PharAction\PluginDepResolver;
-use ChernegaSergiy\PharAction\Reporter;
+use ChernegaSergiy\PharAction\Analysis\PluginDepResolver;
+use ChernegaSergiy\PharAction\Phar\PharWriter;
+use ChernegaSergiy\PharAction\Reporting\Reporter;
+use ChernegaSergiy\PharAction\Support\Git;
 
 final class PluginDepResolverTest extends TestCase
 {

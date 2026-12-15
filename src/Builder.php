@@ -4,6 +4,22 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction;
 
+use ChernegaSergiy\PharAction\Analysis\Linter;
+use ChernegaSergiy\PharAction\Analysis\PhpStan;
+use ChernegaSergiy\PharAction\Analysis\PluginDepResolver;
+use ChernegaSergiy\PharAction\Config\PluginManifest;
+use ChernegaSergiy\PharAction\Config\ProjectConfig;
+use ChernegaSergiy\PharAction\Config\Yaml;
+use ChernegaSergiy\PharAction\Library\ComposerVendor;
+use ChernegaSergiy\PharAction\Library\LibraryInjector;
+use ChernegaSergiy\PharAction\Library\Virion;
+use ChernegaSergiy\PharAction\Library\VirionResolver;
+use ChernegaSergiy\PharAction\Phar\PharWriter;
+use ChernegaSergiy\PharAction\Phar\SourceCollector;
+use ChernegaSergiy\PharAction\Reporting\Reporter;
+use ChernegaSergiy\PharAction\Shading\VendorShader;
+use ChernegaSergiy\PharAction\Support\Git;
+use ChernegaSergiy\PharAction\Support\Paths;
 final class Builder
 {
     public const VERSION = '1.4.2';

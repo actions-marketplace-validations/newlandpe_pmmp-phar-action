@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\Git;
-use ChernegaSergiy\PharAction\LibraryInjector;
-use ChernegaSergiy\PharAction\Reporter;
-use ChernegaSergiy\PharAction\VirionResolver;
+use ChernegaSergiy\PharAction\Library\LibraryInjector;
+use ChernegaSergiy\PharAction\Library\VirionResolver;
+use ChernegaSergiy\PharAction\Reporting\Reporter;
+use ChernegaSergiy\PharAction\Support\Git;
 
 final class LibraryInjectorTest extends TestCase
 {

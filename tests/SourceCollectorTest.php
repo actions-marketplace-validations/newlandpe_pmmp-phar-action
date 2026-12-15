@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\ProjectConfig;
-use ChernegaSergiy\PharAction\SourceCollector;
+use ChernegaSergiy\PharAction\Config\ProjectConfig;
+use ChernegaSergiy\PharAction\Phar\SourceCollector;
 
 final class SourceCollectorTest extends TestCase
 {

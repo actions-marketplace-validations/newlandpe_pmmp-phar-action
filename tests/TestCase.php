@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\Paths;
-use ChernegaSergiy\PharAction\PharWriter;
+use ChernegaSergiy\PharAction\Phar\PharWriter;
+use ChernegaSergiy\PharAction\Support\Paths;
 
 abstract class TestCase extends \PHPUnit\Framework\TestCase
 {

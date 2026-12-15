@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction;
+namespace ChernegaSergiy\PharAction\Analysis;
 
+use ChernegaSergiy\PharAction\BuildException;
+use ChernegaSergiy\PharAction\Reporting\Reporter;
 /** Poggit's source lints. Syntax errors fail the build; the rest are warnings. */
 final class Linter
 {

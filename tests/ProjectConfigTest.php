@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\ProjectConfig;
+use ChernegaSergiy\PharAction\Config\ProjectConfig;
 
 final class ProjectConfigTest extends TestCase
 {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction;
+namespace ChernegaSergiy\PharAction\Shading;
 
 /** The namespaced symbols declared by the packages being shaded. */
 final class SymbolTable

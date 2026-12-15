@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction\Tests;
 
+use ChernegaSergiy\PharAction\Analysis\PhpStan;
+use ChernegaSergiy\PharAction\Analysis\PluginDepResolver;
+use ChernegaSergiy\PharAction\Analysis\PmmpResolver;
 use ChernegaSergiy\PharAction\BuildException;
-use ChernegaSergiy\PharAction\Git;
-use ChernegaSergiy\PharAction\PharWriter;
-use ChernegaSergiy\PharAction\PhpStan;
-use ChernegaSergiy\PharAction\PluginDepResolver;
-use ChernegaSergiy\PharAction\PmmpResolver;
-use ChernegaSergiy\PharAction\Reporter;
+use ChernegaSergiy\PharAction\Phar\PharWriter;
+use ChernegaSergiy\PharAction\Reporting\Reporter;
+use ChernegaSergiy\PharAction\Support\Git;
 
 final class PhpStanTest extends TestCase
 {

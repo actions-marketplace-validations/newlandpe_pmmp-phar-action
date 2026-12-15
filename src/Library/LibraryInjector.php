@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction;
+namespace ChernegaSergiy\PharAction\Library;
 
+use ChernegaSergiy\PharAction\BuildException;
+use ChernegaSergiy\PharAction\Reporting\Reporter;
+use ChernegaSergiy\PharAction\Shading\Shader;
+use ChernegaSergiy\PharAction\Support\Paths;
 /** Adds the `libs` of a project to its files, shaded under the project's namespace. */
 final class LibraryInjector
 {

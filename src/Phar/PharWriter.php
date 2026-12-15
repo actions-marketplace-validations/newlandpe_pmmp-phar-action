@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction;
+namespace ChernegaSergiy\PharAction\Phar;
 
+use ChernegaSergiy\PharAction\BuildException;
 final class PharWriter
 {
     /**

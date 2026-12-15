@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction;
+namespace ChernegaSergiy\PharAction\Reporting;
 
 /** Prints messages as GitHub Actions workflow commands. */
 final class Reporter

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction;
+namespace ChernegaSergiy\PharAction\Shading;
 
 /** Moves namespace references under a new prefix, as Poggit's virion injector did. */
 final class Shader

@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
+use ChernegaSergiy\PharAction\Analysis\PhpStan;
+use ChernegaSergiy\PharAction\Analysis\PluginDepResolver;
+use ChernegaSergiy\PharAction\Analysis\PmmpResolver;
 use ChernegaSergiy\PharAction\BuildException;
 use ChernegaSergiy\PharAction\Builder;
-use ChernegaSergiy\PharAction\Git;
-use ChernegaSergiy\PharAction\JobSummary;
-use ChernegaSergiy\PharAction\Paths;
-use ChernegaSergiy\PharAction\PhpStan;
-use ChernegaSergiy\PharAction\PluginDepResolver;
-use ChernegaSergiy\PharAction\PmmpResolver;
-use ChernegaSergiy\PharAction\ProjectConfig;
-use ChernegaSergiy\PharAction\Reporter;
-use ChernegaSergiy\PharAction\Yaml;
+use ChernegaSergiy\PharAction\Config\ProjectConfig;
+use ChernegaSergiy\PharAction\Config\Yaml;
+use ChernegaSergiy\PharAction\Reporting\JobSummary;
+use ChernegaSergiy\PharAction\Reporting\Reporter;
+use ChernegaSergiy\PharAction\Support\Git;
+use ChernegaSergiy\PharAction\Support\Paths;
 
 require __DIR__ . '/../vendor/autoload.php';
 

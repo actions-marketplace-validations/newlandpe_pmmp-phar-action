@@ -2,8 +2,15 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction;
+namespace ChernegaSergiy\PharAction\Analysis;
 
+use ChernegaSergiy\PharAction\BuildException;
+use ChernegaSergiy\PharAction\Config\ProjectConfig;
+use ChernegaSergiy\PharAction\Config\Yaml;
+use ChernegaSergiy\PharAction\Reporting\Reporter;
+use ChernegaSergiy\PharAction\Support\Git;
+use ChernegaSergiy\PharAction\Support\Paths;
+use ChernegaSergiy\PharAction\Support\Semver;
 /** Resolves external plugin dependencies (depend/softdepend) for PHPStan analysis. */
 final class PluginDepResolver
 {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\JobSummary;
+use ChernegaSergiy\PharAction\Reporting\JobSummary;
 
 final class JobSummaryTest extends TestCase
 {

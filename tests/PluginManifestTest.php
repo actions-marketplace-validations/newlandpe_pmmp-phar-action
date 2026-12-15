@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace ChernegaSergiy\PharAction\Tests;
 
 use ChernegaSergiy\PharAction\BuildException;
-use ChernegaSergiy\PharAction\PluginManifest;
-use ChernegaSergiy\PharAction\Reporter;
+use ChernegaSergiy\PharAction\Config\PluginManifest;
+use ChernegaSergiy\PharAction\Reporting\Reporter;
 
 final class PluginManifestTest extends TestCase
 {

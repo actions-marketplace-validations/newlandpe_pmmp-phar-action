@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace ChernegaSergiy\PharAction\Tests;
 
 use ChernegaSergiy\PharAction\BuildException;
-use ChernegaSergiy\PharAction\Paths;
+use ChernegaSergiy\PharAction\Support\Paths;
 
 final class PathsTest extends TestCase
 {

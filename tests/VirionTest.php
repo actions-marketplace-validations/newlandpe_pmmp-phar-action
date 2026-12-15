@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\Virion;
+use ChernegaSergiy\PharAction\Library\Virion;
 
 final class VirionTest extends TestCase
 {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\Shader;
+use ChernegaSergiy\PharAction\Shading\Shader;
 
 final class ShaderTest extends TestCase
 {

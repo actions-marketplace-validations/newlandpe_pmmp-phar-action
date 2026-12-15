@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction;
+namespace ChernegaSergiy\PharAction\Support;
 
+use ChernegaSergiy\PharAction\BuildException;
 /** The subset of Composer version constraints used in .poggit.yml. */
 final class Semver
 {

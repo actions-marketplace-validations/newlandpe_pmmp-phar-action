@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\PhpSymbols;
-use ChernegaSergiy\PharAction\SymbolShader;
-use ChernegaSergiy\PharAction\SymbolTable;
+use ChernegaSergiy\PharAction\Shading\PhpSymbols;
+use ChernegaSergiy\PharAction\Shading\SymbolShader;
+use ChernegaSergiy\PharAction\Shading\SymbolTable;
 
 final class SymbolShaderTest extends TestCase
 {

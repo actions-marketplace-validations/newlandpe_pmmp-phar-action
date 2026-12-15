@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace ChernegaSergiy\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\ComposerVendor;
-use ChernegaSergiy\PharAction\Reporter;
+use ChernegaSergiy\PharAction\Library\ComposerVendor;
+use ChernegaSergiy\PharAction\Reporting\Reporter;
 
 final class ComposerVendorTest extends TestCase
 {

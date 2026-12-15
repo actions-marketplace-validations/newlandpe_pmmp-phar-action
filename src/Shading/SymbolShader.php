@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction;
+namespace ChernegaSergiy\PharAction\Shading;
 
 use PhpParser\Node;
 use PhpParser\NodeTraverser;
