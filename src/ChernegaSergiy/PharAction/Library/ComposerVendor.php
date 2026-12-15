@@ -115,7 +115,7 @@ final class ComposerVendor
 
         $files = [];
         foreach (Paths::files("$stage/vendor", $this->workDirectory) as $name => $path) {
-            if (preg_match('~(^|/)\.git[^/]*(/|$)|^[^/]+/[^/]+/(tests?|Tests?|docs?|examples?)(/|$)|\.md$~', $name) !== 1 || str_starts_with($name, 'composer/')) {
+            if (preg_match('~(^|/)\.git[^/]*(/|$)~', $name) !== 1 || str_starts_with($name, 'composer/')) {
                 $files["vendor/$name"] = (string) file_get_contents($path);
             }
         }

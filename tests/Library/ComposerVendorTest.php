@@ -63,16 +63,16 @@ final class ComposerVendorTest extends TestCase
         self::assertSame('1', $env['COMPOSER_ALLOW_SUPERUSER'] ?? null);
     }
 
-    public function testFinalizeOnlyExcludesTopLevelPackageNonRuntimeDirectories(): void
+    public function testFinalizeExcludesOnlyGitMetadataAndPreservesPackageFiles(): void
     {
         $root = $this->fixture([
+            'vendor/t/pkg/.git/config' => '[core]',
+            'vendor/t/pkg/.gitignore' => '*.log',
+            'vendor/t/pkg/.github/workflows/ci.yml' => 'name: CI',
             'vendor/t/pkg/tests/FooTest.php' => '<?php',
             'vendor/t/pkg/docs/guide.txt' => 'guide',
-            'vendor/t/pkg/examples/demo.php' => '<?php',
             'vendor/t/pkg/README.md' => '# readme',
-            'vendor/t/pkg/.gitignore' => '*.log',
             'vendor/t/pkg/src/Test/RuntimeHelper.php' => '<?php',
-            'vendor/t/pkg/src/Docs/Schema.php' => '<?php',
             'vendor/composer/autoload_real.php' => '<?php',
         ]);
 
@@ -84,12 +84,12 @@ final class ComposerVendorTest extends TestCase
         }
 
         self::assertArrayHasKey('vendor/t/pkg/src/Test/RuntimeHelper.php', $files);
-        self::assertArrayHasKey('vendor/t/pkg/src/Docs/Schema.php', $files);
+        self::assertArrayHasKey('vendor/t/pkg/tests/FooTest.php', $files);
+        self::assertArrayHasKey('vendor/t/pkg/docs/guide.txt', $files);
+        self::assertArrayHasKey('vendor/t/pkg/README.md', $files);
         self::assertArrayHasKey('vendor/composer/autoload_real.php', $files);
-        self::assertArrayNotHasKey('vendor/t/pkg/tests/FooTest.php', $files);
-        self::assertArrayNotHasKey('vendor/t/pkg/docs/guide.txt', $files);
-        self::assertArrayNotHasKey('vendor/t/pkg/examples/demo.php', $files);
-        self::assertArrayNotHasKey('vendor/t/pkg/README.md', $files);
+        self::assertArrayNotHasKey('vendor/t/pkg/.git/config', $files);
         self::assertArrayNotHasKey('vendor/t/pkg/.gitignore', $files);
+        self::assertArrayNotHasKey('vendor/t/pkg/.github/workflows/ci.yml', $files);
     }
 }
