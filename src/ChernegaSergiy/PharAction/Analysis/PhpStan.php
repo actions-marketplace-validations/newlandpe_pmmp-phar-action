@@ -7,6 +7,7 @@ namespace ChernegaSergiy\PharAction\Analysis;
 use ChernegaSergiy\PharAction\BuildException;
 use ChernegaSergiy\PharAction\Reporting\Reporter;
 use ChernegaSergiy\PharAction\Support\Paths;
+
 /** Runs PHPStan against a project with PocketMine-MP, virions and Composer dependencies. */
 final class PhpStan
 {

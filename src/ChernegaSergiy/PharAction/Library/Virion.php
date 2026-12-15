@@ -9,6 +9,7 @@ use ChernegaSergiy\PharAction\Config\ProjectConfig;
 use ChernegaSergiy\PharAction\Config\Yaml;
 use ChernegaSergiy\PharAction\Support\Paths;
 use ChernegaSergiy\PharAction\Support\Semver;
+
 /** A virion checked out on disk. */
 final class Virion
 {

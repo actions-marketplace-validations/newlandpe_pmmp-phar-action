@@ -11,6 +11,7 @@ use ChernegaSergiy\PharAction\Reporting\Reporter;
 use ChernegaSergiy\PharAction\Support\Git;
 use ChernegaSergiy\PharAction\Support\Paths;
 use ChernegaSergiy\PharAction\Support\Semver;
+
 /** Resolves external plugin dependencies (depend/softdepend) for PHPStan analysis. */
 final class PluginDepResolver
 {

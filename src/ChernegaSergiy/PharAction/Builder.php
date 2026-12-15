@@ -20,6 +20,7 @@ use ChernegaSergiy\PharAction\Reporting\Reporter;
 use ChernegaSergiy\PharAction\Shading\VendorShader;
 use ChernegaSergiy\PharAction\Support\Git;
 use ChernegaSergiy\PharAction\Support\Paths;
+
 final class Builder
 {
     public const VERSION = '1.4.2';

@@ -7,6 +7,7 @@ namespace ChernegaSergiy\PharAction\Phar;
 use ChernegaSergiy\PharAction\BuildException;
 use ChernegaSergiy\PharAction\Config\ProjectConfig;
 use ChernegaSergiy\PharAction\Support\Paths;
+
 /** Selects a plugin's files with the include and exclude rules of .poggit.yml. */
 final class SourceCollector
 {

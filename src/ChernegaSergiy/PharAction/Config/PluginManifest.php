@@ -6,6 +6,7 @@ namespace ChernegaSergiy\PharAction\Config;
 
 use ChernegaSergiy\PharAction\BuildException;
 use ChernegaSergiy\PharAction\Reporting\Reporter;
+
 final class PluginManifest
 {
     /**

@@ -7,6 +7,7 @@ namespace ChernegaSergiy\PharAction\Shading;
 use ChernegaSergiy\PharAction\BuildException;
 use ChernegaSergiy\PharAction\Reporting\Reporter;
 use ChernegaSergiy\PharAction\Support\Paths;
+
 /** Moves installed Composer packages under the plugin's namespace. */
 final class VendorShader
 {

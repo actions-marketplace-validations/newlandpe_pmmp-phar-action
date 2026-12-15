@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ChernegaSergiy\PharAction\Config;
 
 use ChernegaSergiy\PharAction\BuildException;
+
 final class Yaml
 {
     /** @return array<mixed> */

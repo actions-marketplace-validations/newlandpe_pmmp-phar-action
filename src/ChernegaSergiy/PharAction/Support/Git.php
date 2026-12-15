@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ChernegaSergiy\PharAction\Support;
 
 use ChernegaSergiy\PharAction\BuildException;
+
 final class Git
 {
     public function __construct(

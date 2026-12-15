@@ -6,6 +6,7 @@ namespace ChernegaSergiy\PharAction\Config;
 
 use ChernegaSergiy\PharAction\BuildException;
 use ChernegaSergiy\PharAction\Support\Paths;
+
 /** One entry of the `projects` map in .poggit.yml. */
 final class ProjectConfig
 {

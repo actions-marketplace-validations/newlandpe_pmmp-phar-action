@@ -8,6 +8,7 @@ use ChernegaSergiy\PharAction\BuildException;
 use ChernegaSergiy\PharAction\Reporting\Reporter;
 use ChernegaSergiy\PharAction\Shading\VendorShader;
 use ChernegaSergiy\PharAction\Support\Paths;
+
 /**
  * Installs only what the PHAR needs at runtime.
  *

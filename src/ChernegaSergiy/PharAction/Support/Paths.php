@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ChernegaSergiy\PharAction\Support;
 
 use ChernegaSergiy\PharAction\BuildException;
+
 final class Paths
 {
     /** Normalizes a relative path and refuses one that leaves its base directory. */
