@@ -37,7 +37,12 @@ final class ThreadSafeArray extends ThreadSafe implements \Countable, \ArrayAcce
 
     public function count(): int {}
 
-    /** @param array<mixed> $array */
+    /**
+     * @template TArrKey of array-key
+     * @template TArrValue
+     * @param array<TArrKey, TArrValue> $array
+     * @return ThreadSafeArray<TArrKey, TArrValue>
+     */
     public static function fromArray(array $array): ThreadSafeArray {}
 
     /** @param object|array<mixed> $from */
@@ -93,6 +98,7 @@ abstract class Thread extends Runnable
 
     public static function getCurrentThreadId(): int {}
 
+    /** @return ThreadSafeArray<string, mixed> */
     public static function getSharedGlobals(): ThreadSafeArray {}
 
     public static function getRunningCount(): int {}
