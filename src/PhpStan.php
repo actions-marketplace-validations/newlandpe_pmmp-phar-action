@@ -17,7 +17,8 @@ final class PhpStan
         private readonly string $pmmpVersion = '',
         private readonly ?string $binary = null,
         private readonly ?string $stubsDirectory = null,
-        private readonly int $timeoutSeconds = 600
+        private readonly int $timeoutSeconds = 600,
+        private readonly bool $failOnError = false
     ) {
         if ($this->timeoutSeconds < 0) {
             throw new BuildException("Invalid PHPStan timeout: {$this->timeoutSeconds}");
@@ -35,11 +36,11 @@ final class PhpStan
         array $scanDirectories = [],
         ?string $vendorAutoload = null,
         array $extraBootstrapFiles = []
-    ): void {
+    ): int {
         $userConfig = $this->findConfig($projectDirectory);
         $srcDirectory = "$projectDirectory/src";
         if ($userConfig === null && !is_dir($srcDirectory)) {
-            return;
+            return 0;
         }
 
         $pmmpAutoload = PmmpResolver::autoloadFile($this->pmmp->resolve($apis, $this->pmmpVersion));
@@ -50,7 +51,7 @@ final class PhpStan
         $this->writeConfig($stage, $userConfig, $pmmpAutoload, $vendorAutoload, $scanDirectories, $extraBootstrapFiles);
 
         $output = $this->run($projectDirectory, "$stage/phpstan.neon");
-        $this->report($output['stdout'], $output['stderr'], $output['exit']);
+        return $this->report($output['stdout'], $output['stderr'], $output['exit']);
     }
 
     private function findConfig(string $projectDirectory): ?string
@@ -291,7 +292,7 @@ final class PhpStan
         return ['stdout' => $stdout, 'stderr' => $stderr, 'exit' => $exit ?? $closed];
     }
 
-    private function report(string $stdout, string $stderr, int $exit): void
+    private function report(string $stdout, string $stderr, int $exit): int
     {
         $data = json_decode($stdout, true);
         if (!is_array($data) || !isset($data['totals'])) {
@@ -300,13 +301,13 @@ final class PhpStan
         }
 
         foreach ((array) ($data['errors'] ?? []) as $error) {
-            $this->reporter->warning('PHPStan: ' . (string) $error);
+            $this->emitFinding('PHPStan: ' . (string) $error);
         }
         foreach ((array) ($data['files'] ?? []) as $file => $entry) {
             $path = $this->relativePath((string) $file);
             foreach ((array) ($entry['messages'] ?? []) as $message) {
                 $line = isset($message['line']) && is_int($message['line']) ? $message['line'] : null;
-                $this->reporter->warning('PHPStan: ' . (string) ($message['message'] ?? ''), $path, $line);
+                $this->emitFinding('PHPStan: ' . (string) ($message['message'] ?? ''), $path, $line);
             }
         }
 
@@ -318,6 +319,16 @@ final class PhpStan
             throw new BuildException("PHPStan exited with code $exit" . ($detail !== '' ? ": $detail" : ''));
         } else {
             $this->reporter->info("PHPStan reported $total issue(s)");
+        }
+        return $total;
+    }
+
+    private function emitFinding(string $message, ?string $file = null, ?int $line = null): void
+    {
+        if ($this->failOnError) {
+            $this->reporter->error($message, $file, $line, 'phpstan');
+        } else {
+            $this->reporter->warning($message, $file, $line, 'phpstan');
         }
     }
 

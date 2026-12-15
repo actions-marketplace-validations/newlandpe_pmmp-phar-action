@@ -238,3 +238,50 @@ test('PHPStan terminates process and throws BuildException when timeout is excee
     same(true, str_contains($message, 'timed out'));
     same(true, $elapsed < 3.0);
 });
+
+test('PHPStan records categorized error findings when failOnError is enabled', function (): void {
+    $pmmp = fixture([]) . '/PocketMine-MP.phar';
+    mockPocketMinePhar($pmmp);
+
+    $root = fixture([
+        'src/demo/Main.php' => <<<'PHP'
+            <?php
+            declare(strict_types=1);
+            namespace demo;
+            use pocketmine\plugin\PluginBase;
+            class Main extends PluginBase {
+                public function onEnable(): void {
+                    $this->getLogger()->nonExistent();
+                }
+            }
+            PHP,
+    ]);
+
+    $reporter = new Reporter();
+    $phpstan = new PhpStan(
+        new PmmpResolver(new Git(), $reporter, fixture([])),
+        $reporter,
+        $root,
+        fixture([]),
+        '5',
+        '',
+        $pmmp,
+        null,
+        null,
+        600,
+        true
+    );
+
+    ob_start();
+    $count = $phpstan->analyse($root, ['5.0.0']);
+    $output = (string) ob_get_clean();
+
+    same(1, $count);
+    same([], $reporter->warnings());
+    $findings = $reporter->findings('phpstan');
+    same(1, count($findings));
+    same('error', $findings[0]['severity']);
+    same('src/demo/Main.php', $findings[0]['file']);
+    same(7, $findings[0]['line']);
+    same(true, str_contains($output, '::error file=src/demo/Main.php,line=7::'));
+});
