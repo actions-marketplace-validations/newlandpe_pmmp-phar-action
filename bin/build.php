@@ -7,6 +7,7 @@ use PharAction\Builder;
 use PharAction\Git;
 use PharAction\Paths;
 use PharAction\PhpStan;
+use PharAction\PluginDepResolver;
 use PharAction\PmmpResolver;
 use PharAction\ProjectConfig;
 use PharAction\Reporter;
@@ -30,6 +31,7 @@ try {
         $name = (string) (Yaml::file("$directory/$manifest.yml")['name'] ?? '');
         $projects = [new ProjectConfig($name, $path, $manifest === 'virion' ? ['type' => 'library'] : [])];
     }
+    $allProjects = $projects;
     $wanted = $input('PROJECT');
     if ($wanted !== '') {
         $projects = array_values(array_filter($projects, static fn (ProjectConfig $p): bool => $p->name === $wanted));
@@ -44,6 +46,8 @@ try {
     }
     $git = new Git('https://github.com/', $input('TOKEN'));
     $phpstan = null;
+    $pluginDeps = null;
+    $extraDeps = [];
     if ($input('PHPSTAN', 'true') !== 'false') {
         $pmmp = new PmmpResolver($git, $reporter, $input('PMMP_CACHE_DIR') ?: "$work/pmmp-cache", $input('TOKEN'));
         $phpstan = new PhpStan(
@@ -55,6 +59,8 @@ try {
             $input('PHPSTAN_CONFIG'),
             $input('PMMP_VERSION')
         );
+        $pluginDeps = new PluginDepResolver($git, $reporter, $root, $work, $input('TOKEN'));
+        $extraDeps = PluginDepResolver::parseInput($input('PHPSTAN_DEPS'));
     }
     [$owner, $repo] = array_pad(explode('/', (string) getenv('GITHUB_REPOSITORY'), 2), 2, '');
     $builder = new Builder(
@@ -66,7 +72,10 @@ try {
         (string) getenv('GITHUB_SHA'),
         $owner,
         $repo,
-        $phpstan
+        $phpstan,
+        $pluginDeps,
+        $extraDeps,
+        $allProjects
     );
 
     $built = [];

@@ -41,6 +41,10 @@ inputs:
     description: 'Path to a custom PHPStan configuration file'
     required: false
     default: ''
+  phpstan-deps:
+    description: 'Plugin dependencies for PHPStan (depend/softdepend): local PHARs/dirs, PHAR URLs, or GitHub owner/repo[/project][@ref], one per line'
+    required: false
+    default: ''
   pmmp-version:
     description: 'PocketMine-MP release version or PHAR path for PHPStan (default: latest matching api)'
     required: false
@@ -94,6 +98,7 @@ runs:
         INPUT_PHPSTAN: ${{ inputs.phpstan }}
         INPUT_PHPSTAN_LEVEL: ${{ inputs.phpstan-level }}
         INPUT_PHPSTAN_CONFIG: ${{ inputs.phpstan-config }}
+        INPUT_PHPSTAN_DEPS: ${{ inputs.phpstan-deps }}
         INPUT_PMMP_VERSION: ${{ inputs.pmmp-version }}
         ACTION_PATH: ${{ github.action_path }}
       run: php -d phar.readonly=0 "$ACTION_PATH/bin/build.php"

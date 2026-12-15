@@ -8,6 +8,10 @@ final class Builder
 {
     public const VERSION = '1.1.0';
 
+    /**
+     * @param list<string|array<string, mixed>> $extraDeps
+     * @param list<ProjectConfig>               $workspaceProjects
+     */
     public function __construct(
         private readonly string $root,
         private readonly string $outputDirectory,
@@ -17,7 +21,10 @@ final class Builder
         private readonly string $commit = '',
         private readonly string $owner = '',
         private readonly string $repo = '',
-        private readonly ?PhpStan $phpstan = null
+        private readonly ?PhpStan $phpstan = null,
+        private readonly ?PluginDepResolver $pluginDeps = null,
+        private readonly array $extraDeps = [],
+        private readonly array $workspaceProjects = []
     ) {
     }
 
@@ -58,7 +65,8 @@ final class Builder
             $directory,
             $manifest->apis,
             $injector->sourceDirectories(),
-            $stage !== null ? "$stage/vendor/autoload.php" : null
+            $stage !== null ? "$stage/vendor/autoload.php" : null,
+            $manifest
         );
         $vendor = $stage === null ? [] : $composer->finalize($stage, $shader);
         if ($shader !== null) {
@@ -173,7 +181,8 @@ final class Builder
         string $directory,
         array $apis,
         array $virionDirs,
-        ?string $vendorAutoload
+        ?string $vendorAutoload,
+        ?PluginManifest $manifest = null
     ): void {
         if (!$this->shouldRunPhpStan($project)) {
             return;
@@ -181,7 +190,65 @@ final class Builder
         if ($vendorAutoload === null && is_file("$directory/vendor/autoload.php")) {
             $vendorAutoload = "$directory/vendor/autoload.php";
         }
-        $this->phpstan->analyse($directory, $apis, $virionDirs, $vendorAutoload);
+
+        $scanDirs = $virionDirs;
+        $bootstrapFiles = [];
+        $resolvedNames = [];
+
+        $wantedDeps = $manifest?->allDepends() ?? [];
+        if ($wantedDeps !== []) {
+            $wantedLower = array_map('strtolower', $wantedDeps);
+            foreach ($this->workspaceProjects as $sibling) {
+                if ($sibling->isLibrary() || $sibling->path === $project->path) {
+                    continue;
+                }
+                $siblingDir = Paths::join($this->root, $sibling->path);
+                if (!is_file("$siblingDir/plugin.yml")) {
+                    continue;
+                }
+                $siblingPluginName = trim((string) (Yaml::file("$siblingDir/plugin.yml")['name'] ?? ''));
+                $candidates = array_filter([$siblingPluginName, $sibling->name], static fn (string $v): bool => $v !== '');
+                $matched = false;
+                foreach ($candidates as $candidate) {
+                    if (in_array(strtolower($candidate), $wantedLower, true)) {
+                        $matched = true;
+                        break;
+                    }
+                }
+                if (!$matched) {
+                    continue;
+                }
+                if (is_dir("$siblingDir/src")) {
+                    $scanDirs[] = "$siblingDir/src";
+                }
+                if (is_file("$siblingDir/vendor/autoload.php")) {
+                    $bootstrapFiles[] = "$siblingDir/vendor/autoload.php";
+                }
+                array_push($resolvedNames, ...$candidates);
+            }
+        }
+
+        $lint = $project->options['lint'] ?? null;
+        $projectDeps = is_array($lint) && isset($lint['phpstanDeps']) ? array_values((array) $lint['phpstanDeps']) : [];
+        $configuredDeps = [...$this->extraDeps, ...$projectDeps];
+        if ($configuredDeps !== []) {
+            $resolver = $this->pluginDeps ?? new PluginDepResolver($this->git, $this->reporter, $this->root, $this->workDirectory);
+            $resolved = $resolver->resolve($configuredDeps, $directory, $apis);
+            array_push($scanDirs, ...$resolved['scanDirectories']);
+            array_push($bootstrapFiles, ...$resolved['bootstrapFiles']);
+            array_push($resolvedNames, ...$resolved['names']);
+        }
+
+        if ($wantedDeps !== []) {
+            $resolvedLower = array_map('strtolower', $resolvedNames);
+            foreach ($wantedDeps as $dep) {
+                if (!in_array(strtolower($dep), $resolvedLower, true)) {
+                    $this->reporter->info("PHPStan: plugin dependency '$dep' from plugin.yml was not provided; add it via phpstan-deps if analysis reports unknown classes");
+                }
+            }
+        }
+
+        $this->phpstan->analyse($directory, $apis, $scanDirs, $vendorAutoload, $bootstrapFiles);
     }
 
     /**

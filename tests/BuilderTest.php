@@ -6,6 +6,7 @@ use PharAction\Builder;
 use PharAction\Git;
 use PharAction\PharWriter;
 use PharAction\PhpStan;
+use PharAction\PluginDepResolver;
 use PharAction\PmmpResolver;
 use PharAction\ProjectConfig;
 use PharAction\Reporter;
@@ -125,4 +126,114 @@ test('lint.phpstan false skips PHPStan analysis', function (): void {
 
     $builder->build(new ProjectConfig('Demo', '', ['lint' => ['phpstan' => false]]));
     same([], $reporter->warnings());
+});
+
+test('Builder resolves depend/softdepend from sibling workspace projects', function (): void {
+    $pmmp = fixture([]) . '/PocketMine-MP.phar';
+    PharWriter::write($pmmp, [
+        'vendor/autoload.php' => <<<'PHP'
+            <?php
+            spl_autoload_register(static function (string $class): void {
+                if (str_starts_with($class, 'pocketmine\\')) {
+                    $file = __DIR__ . '/../src/' . str_replace('\\', '/', substr($class, strlen('pocketmine\\'))) . '.php';
+                    if (is_file($file)) {
+                        require $file;
+                    }
+                }
+            });
+            PHP,
+        'src/plugin/Logger.php' => "<?php\nnamespace pocketmine\\plugin;\nclass Logger { public function info(string \$message): void {} }\n",
+        'src/plugin/PluginBase.php' => "<?php\nnamespace pocketmine\\plugin;\nclass PluginBase { public function getLogger(): Logger { return new Logger(); } }\n",
+    ], ['name' => 'PocketMine-MP'], '<?php __HALT_COMPILER();', false);
+
+    $root = fixture([
+        'core/plugin.yml' => "name: CoreAPI\nversion: 1.0.0\nmain: core\\CorePlugin\napi: 5.0.0\n",
+        'core/src/core/CorePlugin.php' => "<?php\nnamespace core;\nuse pocketmine\\plugin\\PluginBase;\nclass CorePlugin extends PluginBase { public function hello(): string { return 'hi'; } }\n",
+        'addon/plugin.yml' => "name: Addon\nversion: 1.0.0\nmain: addon\\Main\napi: 5.0.0\ndepend: [CoreAPI]\n",
+        'addon/src/addon/Main.php' => <<<'PHP'
+            <?php
+            declare(strict_types=1);
+            namespace addon;
+            use core\CorePlugin;
+            use pocketmine\plugin\PluginBase;
+            final class Main extends PluginBase {
+                public function greet(CorePlugin $core): void {
+                    $this->getLogger()->info($core->hello());
+                }
+            }
+            PHP,
+    ]);
+
+    $coreProject = new ProjectConfig('CoreAPI', 'core');
+    $addonProject = new ProjectConfig('Addon', 'addon');
+    $work = fixture([]);
+    $reporter = new Reporter();
+    $git = new Git();
+    $phpstan = new PhpStan(new PmmpResolver($git, $reporter, $work), $reporter, $root, $work, '5', '', $pmmp);
+    $builder = new Builder($root, "$root/build", $work, $reporter, $git, '', '', '', $phpstan, null, [], [$coreProject, $addonProject]);
+
+    $built = $builder->build($addonProject);
+    same([], $reporter->warnings());
+    same(true, is_file($built['path']));
+});
+
+test('Builder resolves depend and softdepend via extraDeps PHAR and lint.phpstanDeps GitHub repo', function (): void {
+    $pmmp = fixture([]) . '/PocketMine-MP.phar';
+    PharWriter::write($pmmp, [
+        'vendor/autoload.php' => <<<'PHP'
+            <?php
+            spl_autoload_register(static function (string $class): void {
+                if (str_starts_with($class, 'pocketmine\\')) {
+                    $file = __DIR__ . '/../src/' . str_replace('\\', '/', substr($class, strlen('pocketmine\\'))) . '.php';
+                    if (is_file($file)) {
+                        require $file;
+                    }
+                }
+            });
+            PHP,
+        'src/plugin/Logger.php' => "<?php\nnamespace pocketmine\\plugin;\nclass Logger { public function info(string \$message): void {} }\n",
+        'src/plugin/PluginBase.php' => "<?php\nnamespace pocketmine\\plugin;\nclass PluginBase { public function getLogger(): Logger { return new Logger(); } }\n",
+    ], ['name' => 'PocketMine-MP'], '<?php __HALT_COMPILER();', false);
+
+    $remote = fixture([]);
+    $repoDir = "$remote/o/depgit.git";
+    mkdir("$repoDir/src/depgit", 0777, true);
+    file_put_contents("$repoDir/plugin.yml", "name: DepGit\nversion: 1.0.0\nmain: depgit\\Api\napi: 5.0.0\n");
+    file_put_contents("$repoDir/src/depgit/Api.php", "<?php\nnamespace depgit;\nclass Api { public function tag(): string { return 'git'; } }\n");
+    $gitCmd = 'git -C ' . escapeshellarg($repoDir) . ' -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false';
+    exec("$gitCmd init -q && $gitCmd add . && $gitCmd commit -qm a && $gitCmd tag 1.0.0");
+
+    $root = fixture([
+        'plugin.yml' => "name: Demo\nversion: 1.0.0\nmain: demo\\Main\napi: 5.0.0\ndepend: [DepPhar]\nsoftdepend: [DepGit]\n",
+        'src/demo/Main.php' => <<<'PHP'
+            <?php
+            declare(strict_types=1);
+            namespace demo;
+            use depgit\Api;
+            use depphar\Service;
+            use pocketmine\plugin\PluginBase;
+            final class Main extends PluginBase {
+                public function runBoth(Service $svc, Api $api): void {
+                    $this->getLogger()->info($svc->name() . $api->tag());
+                }
+            }
+            PHP,
+    ]);
+    PharWriter::write("$root/DepPhar.phar", [
+        'plugin.yml' => "name: DepPhar\nversion: 1.0.0\nmain: depphar\\Service\napi: 5.0.0\n",
+        'src/depphar/Service.php' => "<?php\nnamespace depphar;\nclass Service { public function name(): string { return 'phar'; } }\n",
+    ], ['name' => 'DepPhar'], '<?php __HALT_COMPILER();', false);
+
+    $work = fixture([]);
+    $reporter = new Reporter();
+    $git = new Git("file://$remote");
+    $phpstan = new PhpStan(new PmmpResolver($git, $reporter, $work), $reporter, $root, $work, '5', '', $pmmp);
+    $pluginDeps = new PluginDepResolver($git, $reporter, $root, $work);
+    $builder = new Builder($root, "$root/build", $work, $reporter, $git, '', '', '', $phpstan, $pluginDeps, ["$root/DepPhar.phar"]);
+
+    $built = $builder->build(new ProjectConfig('Demo', '', [
+        'lint' => ['phpstanDeps' => ['o/depgit']],
+    ]));
+    same([], $reporter->warnings());
+    same(true, is_file($built['path']));
 });
