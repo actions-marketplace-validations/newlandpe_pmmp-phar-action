@@ -49,6 +49,10 @@ try {
     $pluginDeps = null;
     $extraDeps = [];
     if ($input('PHPSTAN', 'true') !== 'false') {
+        $timeoutRaw = trim($input('PHPSTAN_TIMEOUT', '600'));
+        if (!ctype_digit($timeoutRaw)) {
+            throw new BuildException("Invalid phpstan-timeout: $timeoutRaw");
+        }
         $pmmp = new PmmpResolver($git, $reporter, $input('PMMP_CACHE_DIR') ?: "$work/pmmp-cache", $input('TOKEN'));
         $phpstan = new PhpStan(
             $pmmp,
@@ -57,7 +61,10 @@ try {
             $work,
             $input('PHPSTAN_LEVEL', '5'),
             $input('PHPSTAN_CONFIG'),
-            $input('PMMP_VERSION')
+            $input('PMMP_VERSION'),
+            null,
+            null,
+            (int) $timeoutRaw
         );
         $pluginDeps = new PluginDepResolver($git, $reporter, $root, $work, $input('TOKEN'));
         $extraDeps = PluginDepResolver::parseInput($input('PHPSTAN_DEPS'));
