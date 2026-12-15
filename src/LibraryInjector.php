@@ -10,6 +10,9 @@ final class LibraryInjector
     /** @var list<array{name: string, version: string, antigen: string, antibody: string, origin: string}> */
     private array $injected = [];
 
+    /** @var list<string> */
+    private array $sourceDirectories = [];
+
     public function __construct(
         private readonly VirionResolver $resolver,
         private readonly Reporter $reporter,
@@ -51,6 +54,10 @@ final class LibraryInjector
                 continue;
             }
             $seen[$virion->antigen] = true;
+            $virionSource = "{$virion->directory}/src";
+            if (is_dir($virionSource) && !in_array($virionSource, $this->sourceDirectories, true)) {
+                $this->sourceDirectories[] = $virionSource;
+            }
             $antibody = $namespace . $this->epitope((string) ($lib['epitope'] ?? 'libs')) . $virion->antigen;
             $mode = strtolower((string) ($lib['shade'] ?? Shader::SYNTAX));
             if (!in_array($mode, [Shader::SYNTAX, Shader::SINGLE, Shader::DOUBLE], true)) {
@@ -86,6 +93,12 @@ final class LibraryInjector
     public function injected(): array
     {
         return $this->injected;
+    }
+
+    /** @return list<string> unshaded virion src/ directories on disk */
+    public function sourceDirectories(): array
+    {
+        return $this->sourceDirectories;
     }
 
     /** @return array<string, string> the virion's own files, including its nested libs */

@@ -20,15 +20,22 @@ final class ComposerVendor
     /** @return array<string, string> PHAR name => contents, empty when nothing is needed */
     public function install(string $project, string $namespace, ?VendorShader $shader = null): array
     {
+        $stage = $this->prepare($project, $namespace);
+        return $stage === null ? [] : $this->finalize($stage, $shader);
+    }
+
+    /** Installs unshaded runtime packages into a staging directory, or returns null when nothing is needed. */
+    public function prepare(string $project, string $namespace): ?string
+    {
         if (!is_file("$project/composer.json")) {
-            return [];
+            return null;
         }
         $manifest = json_decode((string) file_get_contents("$project/composer.json"), false);
         if (!$manifest instanceof \stdClass) {
             throw new BuildException('composer.json is not a valid JSON object');
         }
         if (!self::hasRuntimePackages($manifest)) {
-            return [];
+            return null;
         }
 
         $stage = $this->workDirectory . '/composer-' . bin2hex(random_bytes(6));
@@ -61,6 +68,16 @@ final class ComposerVendor
             throw new BuildException('A runtime dependency pulls in pocketmine/pocketmine-mp; move it to require-dev');
         }
 
+        return $stage;
+    }
+
+    /**
+     * Applies optional vendor shading and collects the bundled vendor/ files.
+     *
+     * @return array<string, string> PHAR name => contents
+     */
+    public function finalize(string $stage, ?VendorShader $shader = null): array
+    {
         if ($shader?->shadeVendor($stage)) {
             $this->run([
                 'composer', 'dump-autoload', '--working-dir=' . $stage, '--no-dev', '--no-scripts', '--no-plugins',
