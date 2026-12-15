@@ -2,21 +2,27 @@
 
 declare(strict_types=1);
 
+namespace PharAction\Tests;
+
 use PharAction\BuildException;
 use PharAction\Linter;
 use PharAction\Reporter;
 
-test('lint warnings are collected', function (): void {
-    $reporter = new Reporter();
-    (new Linter($reporter))->lint('src/a/B.php', '<?php namespace a; class C {} echo 1; ?>', 'x.php', true);
-    same(3, count($reporter->warnings()));
-});
+final class LinterTest extends TestCase
+{
+    public function testLintWarningsAreCollected(): void
+    {
+        $reporter = new Reporter();
+        ob_start();
+        (new Linter($reporter))->lint('src/a/B.php', '<?php namespace a; class C {} echo 1; ?>', 'x.php', true);
+        ob_end_clean();
 
-test('syntax errors fail the build', function (): void {
-    try {
-        (new Linter(new Reporter()))->lint('src/B.php', '<?php class {', 'x.php', true);
-    } catch (BuildException) {
-        return;
+        self::assertCount(3, $reporter->warnings());
     }
-    throw new RuntimeException('accepted');
-});
+
+    public function testSyntaxErrorsFailTheBuild(): void
+    {
+        $this->expectException(BuildException::class);
+        (new Linter(new Reporter()))->lint('src/B.php', '<?php class {', 'x.php', true);
+    }
+}

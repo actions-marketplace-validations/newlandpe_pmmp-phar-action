@@ -2,29 +2,38 @@
 
 declare(strict_types=1);
 
+namespace PharAction\Tests;
+
 use PharAction\BuildException;
 use PharAction\PluginManifest;
 use PharAction\Reporter;
 
-test('plugin.yml honours src-namespace-prefix', function (): void {
-    $manifest = PluginManifest::parse("name: X\nversion: 1\nmain: a\\b\\Main\napi: 5.0.0\nsrc-namespace-prefix: a\\b\n", new Reporter());
-    same('a\b\\', $manifest->namespacePrefix());
-    same('src/Main.php', $manifest->classFile($manifest->main));
-});
+final class PluginManifestTest extends TestCase
+{
+    public function testPluginYmlHonoursSrcNamespacePrefix(): void
+    {
+        $manifest = PluginManifest::parse(
+            "name: X\nversion: 1\nmain: a\\b\\Main\napi: 5.0.0\nsrc-namespace-prefix: a\\b\n",
+            new Reporter()
+        );
 
-test('plugin.yml without api is rejected', function (): void {
-    try {
-        PluginManifest::parse("name: X\nversion: 1\nmain: a\\Main\n", new Reporter());
-    } catch (BuildException) {
-        return;
+        self::assertSame('a\b\\', $manifest->namespacePrefix());
+        self::assertSame('src/Main.php', $manifest->classFile($manifest->main));
     }
-    throw new RuntimeException('accepted');
-});
 
-test('plugin.yml parses depend and softdepend', function (): void {
-    $yaml = "name: X\nversion: 1\nmain: a\\Main\napi: 5.0.0\ndepend: CoreAPI\nsoftdepend:\n  - EconomyAPI\n  - CoreAPI\n";
-    $manifest = PluginManifest::parse($yaml, new Reporter());
-    same(['CoreAPI'], $manifest->depends);
-    same(['EconomyAPI', 'CoreAPI'], $manifest->softDepends);
-    same(['CoreAPI', 'EconomyAPI'], $manifest->allDepends());
-});
+    public function testPluginYmlWithoutApiIsRejected(): void
+    {
+        $this->expectException(BuildException::class);
+        PluginManifest::parse("name: X\nversion: 1\nmain: a\\Main\n", new Reporter());
+    }
+
+    public function testPluginYmlParsesDependAndSoftdepend(): void
+    {
+        $yaml = "name: X\nversion: 1\nmain: a\\Main\napi: 5.0.0\ndepend: CoreAPI\nsoftdepend:\n  - EconomyAPI\n  - CoreAPI\n";
+        $manifest = PluginManifest::parse($yaml, new Reporter());
+
+        self::assertSame(['CoreAPI'], $manifest->depends);
+        self::assertSame(['EconomyAPI', 'CoreAPI'], $manifest->softDepends);
+        self::assertSame(['CoreAPI', 'EconomyAPI'], $manifest->allDepends());
+    }
+}
