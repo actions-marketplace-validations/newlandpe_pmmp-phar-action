@@ -48,6 +48,7 @@ try {
     $phpstan = null;
     $pluginDeps = null;
     $extraDeps = [];
+    $phpstanFail = $input('PHPSTAN_FAIL') === 'true';
     if ($input('PHPSTAN', 'true') !== 'false') {
         $timeoutRaw = trim($input('PHPSTAN_TIMEOUT', '600'));
         if (!ctype_digit($timeoutRaw)) {
@@ -64,7 +65,8 @@ try {
             $input('PMMP_VERSION'),
             null,
             null,
-            (int) $timeoutRaw
+            (int) $timeoutRaw,
+            $phpstanFail
         );
         $pluginDeps = new PluginDepResolver($git, $reporter, $root, $work, $input('TOKEN'));
         $extraDeps = PluginDepResolver::parseInput($input('PHPSTAN_DEPS'));
@@ -92,6 +94,9 @@ try {
         $reporter->info('::endgroup::');
     }
 
+    if ($phpstanFail && $reporter->findings('phpstan') !== []) {
+        throw new BuildException(count($reporter->findings('phpstan')) . ' PHPStan issue(s) found');
+    }
     if ($input('STRICT') === 'true' && $reporter->warnings() !== []) {
         throw new BuildException(count($reporter->warnings()) . ' warning(s) with strict mode enabled');
     }
