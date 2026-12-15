@@ -58,6 +58,7 @@ jobs:
 | `php-version`    | `8.2`              | PHP used to build; match your server                      |
 | `token`          | `github.token`     | Token for fetching virions, needed for private ones       |
 | `strict`         | `false`            | Fail on lint warnings                                     |
+| `summary`        | `true`             | Write build and PHPStan report to GitHub Job Summary      |
 | `phpstan`        | `true`             | Run PHPStan static analysis on each project               |
 | `phpstan-level`  | `5`                | Default PHPStan rule level without `phpstan.neon`         |
 | `phpstan-config` |                    | Path to a custom PHPStan configuration file               |
@@ -133,6 +134,10 @@ Static analysis runs on every project before virion and Composer shading, report
 - **Configuration**: If the project contains `phpstan.neon` or `phpstan.neon.dist` (or `phpstan-config` is set), its rules, `level`, and `ignoreErrors` are used; otherwise `phpstan-level` (default `5`) applies to `src/`.
 - **Timeout**: Analysis is limited to `600` seconds by default (`phpstan-timeout`, set `0` to disable).
 - **Disabling**: Set `phpstan: 'false'` in the workflow, or disable per project in `.poggit.yml` with `lint: { phpstan: false }` (or `lint: false`).
+
+### Job Summary
+
+By default (`summary: 'true'`), each run writes a Markdown summary to the GitHub Actions Job Summary (`GITHUB_STEP_SUMMARY`) listing built PHARs, sizes, SHA-256 digests, resolved PocketMine-MP versions, injected virions, and up to 100 Linter and PHPStan findings even when the build fails. Set `summary: 'false'` to disable it.
 
 ## Differences from Poggit
 
