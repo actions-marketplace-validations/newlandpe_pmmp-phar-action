@@ -558,11 +558,50 @@ final class PhpStanTest extends TestCase
     #[DataProvider('projectConfigNames')]
     public function testExplicitTopLevelPathsInProjectConfigAreRespected(string $configName): void
     {
+        $this->assertCustomPathsAreRespected([$configName => "parameters:\n\tpaths:\n\t\t- custom\n"]);
+    }
+
+    public function testPathsOverrideOperatorInProjectConfigIsRespected(): void
+    {
+        $this->assertCustomPathsAreRespected(['phpstan.neon' => "parameters:\n\tpaths!:\n\t\t- custom\n"]);
+    }
+
+    public function testInlinePathsOverrideOperatorInProjectConfigIsRespected(): void
+    {
+        $this->assertCustomPathsAreRespected(['phpstan.neon' => "parameters: {paths!: [custom]}\n"]);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function includedPathsConfigEntries(): array
+    {
+        return [
+            'quoted path with a space' => ["includes:\n\t- 'my config/paths.neon'\n"],
+            'double-quoted path with a space' => ["includes:\n\t- \"my config/paths.neon\"\n"],
+            'inline list with a space' => ["includes: ['my config/paths.neon']\n"],
+        ];
+    }
+
+    #[DataProvider('includedPathsConfigEntries')]
+    public function testPathsDeclaredInAnIncludedConfigWithASpaceInItsPathAreRespected(string $includes): void
+    {
+        $this->assertCustomPathsAreRespected([
+            'phpstan.neon' => $includes,
+            'my config/paths.neon' => "parameters:\n\tpaths:\n\t\t- ../custom\n",
+        ]);
+    }
+
+    /**
+     * Analyses a project whose config files are given; code outside `custom/` is broken and code
+     * inside it is fine, so the build only stays clean when the config's own paths are used.
+     *
+     * @param array<string, string> $configFiles
+     */
+    private function assertCustomPathsAreRespected(array $configFiles): void
+    {
         $pmmp = $this->fixture() . '/PocketMine-MP.phar';
         $this->mockPocketMinePhar($pmmp);
 
-        $root = $this->fixture([
-            $configName => "parameters:\n\tpaths:\n\t\t- custom\n",
+        $root = $this->fixture($configFiles + [
             'src/demo/Outside.php' => <<<'PHP'
                 <?php
                 declare(strict_types=1);

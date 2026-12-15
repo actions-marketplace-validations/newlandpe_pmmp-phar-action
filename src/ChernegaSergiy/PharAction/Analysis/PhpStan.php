@@ -250,7 +250,7 @@ final class PhpStan
                 if (preg_match('/^parameters\s*:(.*)$/', $body, $pm) === 1) {
                     $rest = trim($pm[1]);
                     if ($rest !== '' && !str_starts_with($rest, '#')) {
-                        if (preg_match('/(?<![\w-])' . $quotedName . '\s*:/', $rest) === 1) {
+                        if (preg_match('/(?<![\w-])' . $quotedName . '!?\s*:/', $rest) === 1) {
                             return true;
                         }
                     } else {
@@ -268,7 +268,7 @@ final class PhpStan
                 $paramIndent = $indent;
             }
 
-            if ($indent === $paramIndent && preg_match('/^' . $quotedName . '\s*:/', $body) === 1) {
+            if ($indent === $paramIndent && preg_match('/^' . $quotedName . '!?\s*:/', $body) === 1) {
                 return true;
             }
         }
@@ -314,8 +314,9 @@ final class PhpStan
                 continue;
             }
 
-            if (preg_match('/^-\s*([^\s#]+)/', $body, $item) === 1) {
-                $included = trim($item[1], "\"'");
+            // A quoted entry may contain spaces; an unquoted one ends at whitespace or a comment.
+            if (preg_match('/^-\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s#]+))/', $body, $item) === 1) {
+                $included = $item[1] !== '' ? $item[1] : (($item[2] ?? '') !== '' ? $item[2] : ($item[3] ?? ''));
                 if ($included !== '') {
                     $paths[] = str_starts_with($included, '/') ? $included : $baseDir . '/' . $included;
                 }
