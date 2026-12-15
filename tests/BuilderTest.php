@@ -237,3 +237,63 @@ test('Builder resolves depend and softdepend via extraDeps PHAR and lint.phpstan
     same([], $reporter->warnings());
     same(true, is_file($built['path']));
 });
+
+test('PHPStan failOnError tracks errors independently of Linter warnings', function (): void {
+    $pmmp = fixture([]) . '/PocketMine-MP.phar';
+    PharWriter::write($pmmp, [
+        'vendor/autoload.php' => <<<'PHP'
+            <?php
+            spl_autoload_register(static function (string $class): void {
+                if (str_starts_with($class, 'pocketmine\\')) {
+                    $file = __DIR__ . '/../src/' . str_replace('\\', '/', substr($class, strlen('pocketmine\\'))) . '.php';
+                    if (is_file($file)) {
+                        require $file;
+                    }
+                }
+            });
+            PHP,
+        'src/plugin/Logger.php' => "<?php\nnamespace pocketmine\\plugin;\nclass Logger { public function info(string \$message): void {} }\n",
+        'src/plugin/PluginBase.php' => "<?php\nnamespace pocketmine\\plugin;\nclass PluginBase { public function getLogger(): Logger { return new Logger(); } }\n",
+    ], ['name' => 'PocketMine-MP'], '<?php __HALT_COMPILER();', false);
+
+    // Case 1: clean PHPStan types, but closing PHP tag triggers Linter warning only.
+    $rootClean = fixture([
+        'plugin.yml' => "name: Clean\nversion: 1.0.0\nmain: clean\\Main\napi: 5.0.0\n",
+        'src/clean/Main.php' => "<?php\ndeclare(strict_types=1);\nnamespace clean;\nuse pocketmine\\plugin\\PluginBase;\nfinal class Main extends PluginBase {}\n?>\n",
+    ]);
+    $work1 = fixture([]);
+    $rep1 = new Reporter();
+    $git1 = new Git();
+    $stan1 = new PhpStan(new PmmpResolver($git1, $rep1, $work1), $rep1, $rootClean, $work1, '5', '', $pmmp, null, null, 600, true);
+    ob_start();
+    (new Builder($rootClean, "$rootClean/build", $work1, $rep1, $git1, '', '', '', $stan1))->build(new ProjectConfig('Clean', ''));
+    ob_end_clean();
+    same(1, count($rep1->warnings()));
+    same([], $rep1->findings('phpstan'));
+
+    // Case 2: undefined method triggers PHPStan error finding without polluting warnings.
+    $rootBad = fixture([
+        'plugin.yml' => "name: Bad\nversion: 1.0.0\nmain: bad\\Main\napi: 5.0.0\n",
+        'src/bad/Main.php' => <<<'PHP'
+            <?php
+            declare(strict_types=1);
+            namespace bad;
+            use pocketmine\plugin\PluginBase;
+            final class Main extends PluginBase {
+                public function onEnable(): void {
+                    $this->getLogger()->missingMethod();
+                }
+            }
+            PHP,
+    ]);
+    $work2 = fixture([]);
+    $rep2 = new Reporter();
+    $git2 = new Git();
+    $stan2 = new PhpStan(new PmmpResolver($git2, $rep2, $work2), $rep2, $rootBad, $work2, '5', '', $pmmp, null, null, 600, true);
+    ob_start();
+    (new Builder($rootBad, "$rootBad/build", $work2, $rep2, $git2, '', '', '', $stan2))->build(new ProjectConfig('Bad', ''));
+    ob_end_clean();
+    same([], $rep2->warnings());
+    same(1, count($rep2->findings('phpstan')));
+    same('error', $rep2->findings('phpstan')[0]['severity']);
+});
