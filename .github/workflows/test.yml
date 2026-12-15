@@ -2,35 +2,57 @@ name: Test
 
 on:
   push:
-    branches: [main]
+    branches: [ "main", "epic/**", "feature/**", "fix/**", "refactor/**" ]
   pull_request:
+    branches: [ "main", "epic/**" ]
 
 permissions:
   contents: read
 
 jobs:
-  unit:
+  tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
           extensions: yaml, zlib
           tools: composer:v2
           coverage: none
-      - run: composer install --no-interaction --no-progress
-      - run: php -d phar.readonly=0 vendor/bin/phpunit
+
+      - name: Validate composer.json
+        run: composer validate
+
+      - name: Cache Composer packages
+        uses: actions/cache@v6
+        with:
+          path: vendor
+          key: ${{ runner.os }}-php-${{ hashFiles('**/composer.json') }}
+          restore-keys: |
+            ${{ runner.os }}-php-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Run PHPUnit
+        run: php -d phar.readonly=0 vendor/bin/phpunit --display-warnings
 
   action:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: ./
+
+      - name: Build fixture plugin PHAR
+        uses: ./
         id: build
         with:
           path: tests/fixtures/plugin
           strict: 'true'
-      - run: test -f "$PHAR"
+
+      - name: Verify built PHAR exists
+        run: test -f "$PHAR"
         env:
           PHAR: ${{ steps.build.outputs.phar }}
