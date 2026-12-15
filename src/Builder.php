@@ -28,15 +28,16 @@ final class Builder
     ) {
     }
 
-    /** @return array{name: string, version: string, path: string} */
+    /** @return array<string, mixed> */
     public function build(ProjectConfig $project): array
     {
         return $project->isLibrary() ? $this->virion($project) : $this->plugin($project);
     }
 
-    /** @return array{name: string, version: string, path: string} */
+    /** @return array<string, mixed> */
     private function plugin(ProjectConfig $project): array
     {
+        $findingOffset = count($this->reporter->findings());
         $directory = Paths::join($this->root, $project->path);
         $yaml = SourceCollector::read($this->root, "{$project->path}/plugin.yml");
         $manifest = PluginManifest::parse($yaml, $this->reporter);
@@ -60,7 +61,7 @@ final class Builder
         $shader = $this->vendorShader($project, $manifest->namespacePrefix());
         $composer = new ComposerVendor($this->reporter, $this->workDirectory);
         $stage = $composer->prepare($directory, $manifest->namespacePrefix());
-        $this->analyse(
+        $phpstanReport = $this->analyse(
             $project,
             $directory,
             $manifest->apis,
@@ -87,10 +88,21 @@ final class Builder
             $stub = '<?php require "phar://" . __FILE__ . "/" . ' . var_export($name, true) . '; __HALT_COMPILER();';
         }
 
-        return $this->write($project, $manifest->name, $manifest->version, $files, $injector, $stub, [
-            'main' => $manifest->main,
-            'api' => $manifest->apis,
-        ]);
+        return $this->write(
+            $project,
+            $manifest->name,
+            $manifest->version,
+            $files,
+            $injector,
+            $stub,
+            [
+                'main' => $manifest->main,
+                'api' => $manifest->apis,
+            ],
+            $manifest->apis,
+            $phpstanReport,
+            $findingOffset
+        );
     }
 
     private function vendorShader(ProjectConfig $project, string $namespace): ?VendorShader
@@ -105,9 +117,10 @@ final class Builder
         return new VendorShader("{$namespace}vendor\\", $packages, $this->reporter);
     }
 
-    /** @return array{name: string, version: string, path: string} */
+    /** @return array<string, mixed> */
     private function virion(ProjectConfig $project): array
     {
+        $findingOffset = count($this->reporter->findings());
         $directory = Paths::join($this->root, $project->path);
         $virion = Virion::load($directory, $project->options);
 
@@ -130,10 +143,19 @@ final class Builder
             $this->owner,
             $this->repo
         );
-        $this->analyse($project, $directory, $virion->apis ?? [], $injector->sourceDirectories(), null);
-        return $this->write($project, $virion->name, $virion->version, $files, $injector, '<?php __HALT_COMPILER();', [
-            'antigen' => $virion->antigen,
-        ]);
+        $phpstanReport = $this->analyse($project, $directory, $virion->apis ?? [], $injector->sourceDirectories(), null);
+        return $this->write(
+            $project,
+            $virion->name,
+            $virion->version,
+            $files,
+            $injector,
+            '<?php __HALT_COMPILER();',
+            ['antigen' => $virion->antigen],
+            $virion->apis ?? [],
+            $phpstanReport,
+            $findingOffset
+        );
     }
 
     /**
@@ -175,6 +197,7 @@ final class Builder
     /**
      * @param list<string> $apis
      * @param list<string> $virionDirs
+     * @return array{enabled: bool, pmmp: ?string, issues: int}
      */
     private function analyse(
         ProjectConfig $project,
@@ -183,9 +206,9 @@ final class Builder
         array $virionDirs,
         ?string $vendorAutoload,
         ?PluginManifest $manifest = null
-    ): void {
+    ): array {
         if (!$this->shouldRunPhpStan($project)) {
-            return;
+            return ['enabled' => false, 'pmmp' => null, 'issues' => 0];
         }
         if ($vendorAutoload === null && is_file("$directory/vendor/autoload.php")) {
             $vendorAutoload = "$directory/vendor/autoload.php";
@@ -248,13 +271,20 @@ final class Builder
             }
         }
 
-        $this->phpstan->analyse($directory, $apis, $scanDirs, $vendorAutoload, $bootstrapFiles);
+        $issues = $this->phpstan->analyse($directory, $apis, $scanDirs, $vendorAutoload, $bootstrapFiles);
+        return [
+            'enabled' => true,
+            'pmmp' => $this->phpstan->lastPmmpLabel(),
+            'issues' => $issues,
+        ];
     }
 
     /**
-     * @param array<string, string> $files
-     * @param array<string, mixed>  $extra
-     * @return array{name: string, version: string, path: string}
+     * @param array<string, string>                             $files
+     * @param array<string, mixed>                              $extra
+     * @param list<string>                                      $apis
+     * @param array{enabled: bool, pmmp: ?string, issues: int}  $phpstanReport
+     * @return array<string, mixed>
      */
     private function write(
         ProjectConfig $project,
@@ -263,7 +293,10 @@ final class Builder
         array $files,
         LibraryInjector $injector,
         string $stub,
-        array $extra
+        array $extra,
+        array $apis,
+        array $phpstanReport,
+        int $findingOffset
     ): array {
         // Shading rewrites source, so check what is actually shipped.
         foreach ($files as $file => $contents) {
@@ -302,9 +335,23 @@ final class Builder
             (bool) ($project->options['compressBuilds'] ?? !$fullGzip),
             $fullGzip === false ? 0 : (is_int($fullGzip) && $fullGzip >= 1 && $fullGzip <= 9 ? $fullGzip : 9)
         );
-        file_put_contents("$path.sha256", hash_file('sha256', $path) . '  ' . basename($path) . "\n");
-        $this->reporter->info(sprintf('Built %s (%d files, %.1f KiB)', $path, count($files), filesize($path) / 1024));
+        $sha256 = (string) hash_file('sha256', $path);
+        file_put_contents("$path.sha256", $sha256 . '  ' . basename($path) . "\n");
+        $size = (int) filesize($path);
+        $this->reporter->info(sprintf('Built %s (%d files, %.1f KiB)', $path, count($files), $size / 1024));
 
-        return ['name' => $name, 'version' => $version, 'path' => $path];
+        return [
+            'name' => $name,
+            'version' => $version,
+            'path' => $path,
+            'project' => $project->name,
+            'type' => $project->isLibrary() ? 'virion' : 'plugin',
+            'apis' => $apis,
+            'size' => $size,
+            'sha256' => $sha256,
+            'virions' => $injected,
+            'phpstan' => $phpstanReport,
+            'findings' => array_slice($this->reporter->findings(), $findingOffset),
+        ];
     }
 }
