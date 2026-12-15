@@ -223,7 +223,12 @@ final class PhpStanTest extends TestCase
 
         $started = microtime(true);
         try {
-            $phpstan->analyse($root, ['5.0.0']);
+            ob_start();
+            try {
+                $phpstan->analyse($root, ['5.0.0']);
+            } finally {
+                ob_end_clean();
+            }
             self::fail('Expected timeout BuildException was not thrown');
         } catch (BuildException $e) {
             $elapsed = microtime(true) - $started;
@@ -278,5 +283,76 @@ final class PhpStanTest extends TestCase
         self::assertSame('src/demo/Main.php', $findings[0]['file']);
         self::assertSame(7, $findings[0]['line']);
         self::assertStringContainsString('::error file=src/demo/Main.php,line=7::', $output);
+    }
+
+    public function testSubprocessDoesNotInheritSecrets(): void
+    {
+        $pmmp = $this->fixture() . '/PocketMine-MP.phar';
+        $this->mockPocketMinePhar($pmmp);
+
+        $captureFile = $this->fixture() . '/env.json';
+        $fakePhpStan = $this->fixture([
+            'fake-phpstan.php' => sprintf(
+                <<<'PHP'
+                <?php
+                file_put_contents(%s, json_encode([
+                    'INPUT_TOKEN' => getenv('INPUT_TOKEN'),
+                    'GITHUB_TOKEN' => getenv('GITHUB_TOKEN'),
+                    'GH_TOKEN' => getenv('GH_TOKEN'),
+                    'COMPOSER_AUTH' => getenv('COMPOSER_AUTH'),
+                ]));
+                echo json_encode(['totals' => ['file_errors' => 0], 'files' => []]);
+                PHP,
+                var_export($captureFile, true)
+            ),
+        ]) . '/fake-phpstan.php';
+
+        $root = $this->fixture([
+            'src/demo/Main.php' => "<?php\nnamespace demo;\nclass Main {}\n",
+        ]);
+
+        $secrets = [
+            'INPUT_TOKEN' => 'secret-input',
+            'GITHUB_TOKEN' => 'secret-github',
+            'GH_TOKEN' => 'secret-gh',
+            'COMPOSER_AUTH' => '{"bearer":{"github.com":"secret"}}',
+        ];
+        $previous = [];
+        foreach ($secrets as $name => $value) {
+            $previous[$name] = getenv($name);
+            putenv("$name=$value");
+        }
+
+        try {
+            $reporter = new Reporter();
+            $phpstan = new PhpStan(
+                new PmmpResolver(new Git(), $reporter, $this->fixture()),
+                $reporter,
+                $root,
+                $this->fixture(),
+                '5',
+                '',
+                $pmmp,
+                $fakePhpStan
+            );
+            ob_start();
+            try {
+                $phpstan->analyse($root, ['5.0.0']);
+            } finally {
+                ob_end_clean();
+            }
+        } finally {
+            foreach ($previous as $name => $old) {
+                putenv($old === false ? $name : "$name=$old");
+            }
+        }
+
+        $seen = json_decode((string) file_get_contents($captureFile), true);
+        self::assertSame([
+            'INPUT_TOKEN' => false,
+            'GITHUB_TOKEN' => false,
+            'GH_TOKEN' => false,
+            'COMPOSER_AUTH' => false,
+        ], $seen);
     }
 }

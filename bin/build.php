@@ -70,7 +70,10 @@ try {
     if (!str_starts_with($output, '/')) {
         $output = "$root/$output";
     }
-    $git = new Git('https://github.com/', $input('TOKEN'));
+    $token = $input('TOKEN');
+    putenv('INPUT_TOKEN');
+    unset($_ENV['INPUT_TOKEN'], $_SERVER['INPUT_TOKEN']);
+    $git = new Git('https://github.com/', $token);
     $phpstan = null;
     $pluginDeps = null;
     $extraDeps = [];
@@ -80,7 +83,7 @@ try {
         if (!ctype_digit($timeoutRaw)) {
             throw new BuildException("Invalid phpstan-timeout: $timeoutRaw");
         }
-        $pmmp = new PmmpResolver($git, $reporter, $input('PMMP_CACHE_DIR') ?: "$work/pmmp-cache", $input('TOKEN'));
+        $pmmp = new PmmpResolver($git, $reporter, $input('PMMP_CACHE_DIR') ?: "$work/pmmp-cache", $token);
         $phpstan = new PhpStan(
             $pmmp,
             $reporter,
@@ -94,7 +97,7 @@ try {
             (int) $timeoutRaw,
             $phpstanFail
         );
-        $pluginDeps = new PluginDepResolver($git, $reporter, $root, $work, $input('TOKEN'));
+        $pluginDeps = new PluginDepResolver($git, $reporter, $root, $work, $token);
         $extraDeps = PluginDepResolver::parseInput($input('PHPSTAN_DEPS'));
     }
     [$owner, $repo] = array_pad(explode('/', (string) getenv('GITHUB_REPOSITORY'), 2), 2, '');

@@ -148,12 +148,21 @@ final class ComposerVendor
         }
     }
 
+    /** @return array<string, string> */
+    public static function sanitizedEnv(): array
+    {
+        $env = getenv();
+        foreach (['INPUT_TOKEN', 'GITHUB_TOKEN', 'GH_TOKEN'] as $secret) {
+            unset($env[$secret]);
+        }
+        $env['COMPOSER_ALLOW_SUPERUSER'] = '1';
+        return $env;
+    }
+
     /** @param list<string> $command */
     private function run(array $command): void
     {
-        $env = getenv();
-        $env['COMPOSER_ALLOW_SUPERUSER'] = '1';
-        $process = proc_open($command, [1 => STDOUT, 2 => STDOUT], $pipes, null, $env);
+        $process = proc_open($command, [1 => STDOUT, 2 => STDOUT], $pipes, null, self::sanitizedEnv());
         if (proc_close($process) !== 0) {
             throw new BuildException("composer {$command[1]} failed; see the log above");
         }

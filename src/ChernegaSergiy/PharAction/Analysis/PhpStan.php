@@ -228,7 +228,7 @@ final class PhpStan
         $command = is_file($binary) ? [PHP_BINARY, '-d', 'opcache.enable_cli=0', $binary] : [$binary];
         $command = [...$command, 'analyse', '--no-progress', '--no-interaction', '--error-format=json', '--memory-limit=1G', '-c', $configFile];
 
-        $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $cwd);
+        $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $cwd, self::sanitizedEnv());
         if (!is_resource($process)) {
             throw new BuildException('Failed to start PHPStan process');
         }
@@ -378,5 +378,17 @@ final class PhpStan
     private static function neonString(string $value): string
     {
         return "'" . str_replace("'", "''", $value) . "'";
+    }
+
+    /** @return array<string, string> */
+    private static function sanitizedEnv(): array
+    {
+        $env = getenv();
+        foreach (array_keys($env) as $key) {
+            if (str_starts_with($key, 'INPUT_') || in_array($key, ['GITHUB_TOKEN', 'GH_TOKEN', 'COMPOSER_AUTH'], true)) {
+                unset($env[$key]);
+            }
+        }
+        return $env;
     }
 }

@@ -35,4 +35,31 @@ final class ComposerVendorTest extends TestCase
         self::assertArrayHasKey('vendor/t/runtime/R.php', $files);
         self::assertStringContainsString('ComposerAutoloaderInit' . md5('demo\\'), $files['vendor/autoload.php']);
     }
+
+    public function testSanitizedEnvStripsTokens(): void
+    {
+        $secrets = [
+            'INPUT_TOKEN' => 'secret-input',
+            'GITHUB_TOKEN' => 'secret-github',
+            'GH_TOKEN' => 'secret-gh',
+        ];
+        $previous = [];
+        foreach ($secrets as $name => $value) {
+            $previous[$name] = getenv($name);
+            putenv("$name=$value");
+        }
+
+        try {
+            $env = ComposerVendor::sanitizedEnv();
+        } finally {
+            foreach ($previous as $name => $old) {
+                putenv($old === false ? $name : "$name=$old");
+            }
+        }
+
+        self::assertArrayNotHasKey('INPUT_TOKEN', $env);
+        self::assertArrayNotHasKey('GITHUB_TOKEN', $env);
+        self::assertArrayNotHasKey('GH_TOKEN', $env);
+        self::assertSame('1', $env['COMPOSER_ALLOW_SUPERUSER'] ?? null);
+    }
 }
