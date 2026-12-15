@@ -44,8 +44,9 @@ final class Git
     /** @return list<string> tag names */
     public function tags(string $url): array
     {
-        preg_match_all('~refs/tags/(\S+?)(?:\^\{\})?$~m', $this->run(['ls-remote', '--tags', '--', $url]), $matches);
-        return array_values(array_unique($matches[1]));
+        // --refs drops the peeled "^{}" entries of annotated tags, so each tag is listed once.
+        preg_match_all('~refs/tags/(\S+)$~m', $this->run(['ls-remote', '--tags', '--refs', '--', $url]), $matches);
+        return $matches[1];
     }
 
     /** Fetches one branch, tag or commit without history and returns its commit SHA. */
