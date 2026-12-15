@@ -1,0 +1,293 @@
+<?php
+
+declare(strict_types=1);
+
+namespace pmmp\encoding;
+
+final class DataDecodeException extends \RuntimeException
+{
+}
+
+final class ByteBufferReader
+{
+    public function __construct(string $data) {}
+
+    public function getData(): string {}
+
+    public function readByteArray(int $length): string {}
+
+    public function getOffset(): int {}
+
+    public function setOffset(int $offset): void {}
+
+    public function getUnreadLength(): int {}
+
+    /** @return array<string, mixed> */
+    public function __serialize(): array {}
+
+    /** @param array<string, mixed> $data */
+    public function __unserialize(array $data): void {}
+
+    /** @return array<string, mixed> */
+    public function __debugInfo(): array {}
+}
+
+final class ByteBufferWriter
+{
+    public function __construct(string $prefix = '') {}
+
+    public function getData(): string {}
+
+    public function writeByteArray(string $value): void {}
+
+    public function getOffset(): int {}
+
+    public function setOffset(int $offset): void {}
+
+    public function getUsedLength(): int {}
+
+    public function getReservedLength(): int {}
+
+    public function reserve(int $length): void {}
+
+    public function trim(): void {}
+
+    public function clear(): void {}
+
+    /** @return array<string, mixed> */
+    public function __serialize(): array {}
+
+    /** @param array<string, mixed> $data */
+    public function __unserialize(array $data): void {}
+
+    /** @return array<string, mixed> */
+    public function __debugInfo(): array {}
+}
+
+final class Byte
+{
+    private function __construct() {}
+
+    public static function readUnsigned(ByteBufferReader $buffer): int {}
+
+    public static function unpackUnsigned(string $bytes): int {}
+
+    public static function writeUnsigned(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packUnsigned(int $value): string {}
+
+    public static function readSigned(ByteBufferReader $buffer): int {}
+
+    public static function unpackSigned(string $bytes): int {}
+
+    public static function writeSigned(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packSigned(int $value): string {}
+}
+
+final class BE
+{
+    private function __construct() {}
+
+    public static function readUnsignedShort(ByteBufferReader $buffer): int {}
+
+    public static function unpackUnsignedShort(string $bytes): int {}
+
+    public static function writeUnsignedShort(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packUnsignedShort(int $value): string {}
+
+    public static function readSignedShort(ByteBufferReader $buffer): int {}
+
+    public static function unpackSignedShort(string $bytes): int {}
+
+    public static function writeSignedShort(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packSignedShort(int $value): string {}
+
+    public static function readUnsignedInt(ByteBufferReader $buffer): int {}
+
+    public static function unpackUnsignedInt(string $bytes): int {}
+
+    public static function writeUnsignedInt(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packUnsignedInt(int $value): string {}
+
+    public static function readSignedInt(ByteBufferReader $buffer): int {}
+
+    public static function unpackSignedInt(string $bytes): int {}
+
+    public static function writeSignedInt(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packSignedInt(int $value): string {}
+
+    public static function readUnsignedLong(ByteBufferReader $buffer): int {}
+
+    public static function unpackUnsignedLong(string $bytes): int {}
+
+    public static function writeUnsignedLong(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packUnsignedLong(int $value): string {}
+
+    public static function readSignedLong(ByteBufferReader $buffer): int {}
+
+    public static function unpackSignedLong(string $bytes): int {}
+
+    public static function writeSignedLong(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packSignedLong(int $value): string {}
+
+    public static function readFloat(ByteBufferReader $buffer): float {}
+
+    public static function unpackFloat(string $bytes): float {}
+
+    public static function writeFloat(ByteBufferWriter $buffer, float $value): void {}
+
+    public static function packFloat(float $value): string {}
+
+    public static function readDouble(ByteBufferReader $buffer): float {}
+
+    public static function unpackDouble(string $bytes): float {}
+
+    public static function writeDouble(ByteBufferWriter $buffer, float $value): void {}
+
+    public static function packDouble(float $value): string {}
+
+    public static function readUnsignedTriad(ByteBufferReader $buffer): int {}
+
+    public static function unpackUnsignedTriad(string $bytes): int {}
+
+    public static function writeUnsignedTriad(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packUnsignedTriad(int $value): string {}
+
+    public static function readSignedTriad(ByteBufferReader $buffer): int {}
+
+    public static function unpackSignedTriad(string $bytes): int {}
+
+    public static function writeSignedTriad(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packSignedTriad(int $value): string {}
+}
+
+final class LE
+{
+    private function __construct() {}
+
+    public static function readUnsignedShort(ByteBufferReader $buffer): int {}
+
+    public static function unpackUnsignedShort(string $bytes): int {}
+
+    public static function writeUnsignedShort(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packUnsignedShort(int $value): string {}
+
+    public static function readSignedShort(ByteBufferReader $buffer): int {}
+
+    public static function unpackSignedShort(string $bytes): int {}
+
+    public static function writeSignedShort(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packSignedShort(int $value): string {}
+
+    public static function readUnsignedInt(ByteBufferReader $buffer): int {}
+
+    public static function unpackUnsignedInt(string $bytes): int {}
+
+    public static function writeUnsignedInt(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packUnsignedInt(int $value): string {}
+
+    public static function readSignedInt(ByteBufferReader $buffer): int {}
+
+    public static function unpackSignedInt(string $bytes): int {}
+
+    public static function writeSignedInt(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packSignedInt(int $value): string {}
+
+    public static function readUnsignedLong(ByteBufferReader $buffer): int {}
+
+    public static function unpackUnsignedLong(string $bytes): int {}
+
+    public static function writeUnsignedLong(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packUnsignedLong(int $value): string {}
+
+    public static function readSignedLong(ByteBufferReader $buffer): int {}
+
+    public static function unpackSignedLong(string $bytes): int {}
+
+    public static function writeSignedLong(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packSignedLong(int $value): string {}
+
+    public static function readFloat(ByteBufferReader $buffer): float {}
+
+    public static function unpackFloat(string $bytes): float {}
+
+    public static function writeFloat(ByteBufferWriter $buffer, float $value): void {}
+
+    public static function packFloat(float $value): string {}
+
+    public static function readDouble(ByteBufferReader $buffer): float {}
+
+    public static function unpackDouble(string $bytes): float {}
+
+    public static function writeDouble(ByteBufferWriter $buffer, float $value): void {}
+
+    public static function packDouble(float $value): string {}
+
+    public static function readUnsignedTriad(ByteBufferReader $buffer): int {}
+
+    public static function unpackUnsignedTriad(string $bytes): int {}
+
+    public static function writeUnsignedTriad(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packUnsignedTriad(int $value): string {}
+
+    public static function readSignedTriad(ByteBufferReader $buffer): int {}
+
+    public static function unpackSignedTriad(string $bytes): int {}
+
+    public static function writeSignedTriad(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packSignedTriad(int $value): string {}
+}
+
+final class VarInt
+{
+    private function __construct() {}
+
+    public static function readUnsignedInt(ByteBufferReader $buffer): int {}
+
+    public static function unpackUnsignedInt(string $bytes): int {}
+
+    public static function writeUnsignedInt(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packUnsignedInt(int $value): string {}
+
+    public static function readSignedInt(ByteBufferReader $buffer): int {}
+
+    public static function unpackSignedInt(string $bytes): int {}
+
+    public static function writeSignedInt(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packSignedInt(int $value): string {}
+
+    public static function readUnsignedLong(ByteBufferReader $buffer): int {}
+
+    public static function unpackUnsignedLong(string $bytes): int {}
+
+    public static function writeUnsignedLong(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packUnsignedLong(int $value): string {}
+
+    public static function readSignedLong(ByteBufferReader $buffer): int {}
+
+    public static function unpackSignedLong(string $bytes): int {}
+
+    public static function writeSignedLong(ByteBufferWriter $buffer, int $value): void {}
+
+    public static function packSignedLong(int $value): string {}
+}

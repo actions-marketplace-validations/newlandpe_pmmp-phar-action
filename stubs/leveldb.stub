@@ -1,0 +1,163 @@
+<?php
+
+declare(strict_types=1);
+
+const LEVELDB_NO_COMPRESSION = 0;
+const LEVELDB_SNAPPY_COMPRESSION = 1;
+const LEVELDB_ZLIB_COMPRESSION = 2;
+const LEVELDB_ZSTD_COMPRESSION = 3;
+const LEVELDB_ZLIB_RAW_COMPRESSION = 4;
+
+class LevelDB
+{
+    /**
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $read_options
+     * @param array<string, mixed> $write_options
+     */
+    public function __construct(string $name, array $options = [], array $read_options = [], array $write_options = []) {}
+
+    /**
+     * @param array<string, mixed> $read_options
+     * @return string|false
+     */
+    public function get(string $key, array $read_options = []) {}
+
+    /**
+     * @param array<string, mixed> $write_options
+     * @return bool
+     */
+    public function set(string $key, string $value, array $write_options = []) {}
+
+    /**
+     * @param array<string, mixed> $write_options
+     * @return bool
+     */
+    public function put(string $key, string $value, array $write_options = []) {}
+
+    /**
+     * @param array<string, mixed> $write_options
+     * @return bool
+     */
+    public function delete(string $key, array $write_options = []) {}
+
+    /**
+     * @param array<string, mixed> $write_options
+     * @return bool
+     */
+    public function write(LevelDBWriteBatch $batch, array $write_options = []) {}
+
+    /** @return string|false */
+    public function getProperty(string $name) {}
+
+    /**
+     * @param list<string> $start
+     * @param list<string> $limit
+     * @return list<int>|false
+     */
+    public function getApproximateSizes(array $start, array $limit) {}
+
+    /** @return void */
+    public function compactRange(string $start, string $limit) {}
+
+    /** @return void */
+    public function close() {}
+
+    /**
+     * @param array<string, mixed> $options
+     * @return LevelDBIterator|false
+     */
+    public function getIterator(array $options = []) {}
+
+    /** @return LevelDBSnapshot|false */
+    public function getSnapshot() {}
+
+    /**
+     * @param array<string, mixed> $options
+     * @return bool
+     */
+    public static function destroy(string $name, array $options = []) {}
+
+    /**
+     * @param array<string, mixed> $options
+     * @return bool
+     */
+    public static function repair(string $name, array $options = []) {}
+}
+
+class LevelDBWriteBatch
+{
+    public function __construct() {}
+
+    /**
+     * @param array<string, mixed> $write_options
+     * @return void
+     */
+    public function set(string $key, string $value, array $write_options = []) {}
+
+    /**
+     * @param array<string, mixed> $write_options
+     * @return void
+     */
+    public function put(string $key, string $value, array $write_options = []) {}
+
+    /**
+     * @param array<string, mixed> $write_options
+     * @return void
+     */
+    public function delete(string $key, array $write_options = []) {}
+
+    /** @return void */
+    public function clear() {}
+}
+
+/**
+ * @implements \Iterator<string, string>
+ */
+class LevelDBIterator implements \Iterator
+{
+    /** @param array<string, mixed> $read_options */
+    public function __construct(LevelDB $db, array $read_options = []) {}
+
+    /** @return bool */
+    public function valid() {}
+
+    /** @return void */
+    public function rewind() {}
+
+    /** @return void */
+    public function last() {}
+
+    /** @return void */
+    public function seek(string $key) {}
+
+    /** @return void */
+    public function next() {}
+
+    /** @return void */
+    public function prev() {}
+
+    /** @return string|false */
+    public function key() {}
+
+    /** @return string|false */
+    public function current() {}
+
+    /** @return string|false */
+    public function getError() {}
+
+    /** @return void */
+    public function destroy() {}
+}
+
+class LevelDBSnapshot
+{
+    public function __construct(LevelDB $db) {}
+
+    /** @return void */
+    public function release() {}
+}
+
+class LevelDBException extends \Exception
+{
+}

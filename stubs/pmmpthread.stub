@@ -1,0 +1,159 @@
+<?php
+
+declare(strict_types=1);
+
+namespace pmmp\thread;
+
+/**
+ * @implements \IteratorAggregate<array-key, mixed>
+ */
+class ThreadSafe implements \IteratorAggregate
+{
+    public function notify(): bool {}
+
+    public function notifyOne(): bool {}
+
+    /**
+     * @template TReturn
+     * @param \Closure(): TReturn $function
+     * @return TReturn
+     */
+    public function synchronized(\Closure $function, mixed ...$args): mixed {}
+
+    public function wait(int $timeout = 0): bool {}
+
+    public function getIterator(): \Iterator {}
+}
+
+/**
+ * @template TKey of array-key
+ * @template TValue
+ * @implements \ArrayAccess<TKey, TValue>
+ */
+final class ThreadSafeArray extends ThreadSafe implements \Countable, \ArrayAccess
+{
+    /** @return list<mixed> */
+    public function chunk(int $size, bool $preserve = false): array {}
+
+    public function count(): int {}
+
+    /** @param array<mixed> $array */
+    public static function fromArray(array $array): ThreadSafeArray {}
+
+    /** @param object|array<mixed> $from */
+    public function merge(object|array $from, bool $overwrite = true): bool {}
+
+    /** @return TValue|null */
+    public function pop(): mixed {}
+
+    /** @return TValue|null */
+    public function shift(): mixed {}
+
+    public function offsetGet(mixed $offset): mixed {}
+
+    public function offsetSet(mixed $offset, mixed $value): void {}
+
+    public function offsetExists(mixed $offset): bool {}
+
+    public function offsetUnset(mixed $offset): void {}
+}
+
+class ConnectionException extends \RuntimeException
+{
+}
+
+class NonThreadSafeValueError extends \ValueError
+{
+}
+
+abstract class Runnable extends ThreadSafe
+{
+    public function isRunning(): bool {}
+
+    public function isTerminated(): bool {}
+
+    abstract public function run(): void;
+}
+
+abstract class Thread extends Runnable
+{
+    public const INHERIT_NONE = 0;
+    public const INHERIT_INI = 1;
+    public const INHERIT_CONSTANTS = 16;
+    public const INHERIT_FUNCTIONS = 256;
+    public const INHERIT_CLASSES = 4096;
+    public const INHERIT_INCLUDES = 65536;
+    public const INHERIT_COMMENTS = 1048576;
+    public const INHERIT_ALL = 1118481;
+    public const ALLOW_HEADERS = 268435456;
+
+    public function getCreatorId(): int {}
+
+    public static function getCurrentThread(): ?Thread {}
+
+    public static function getCurrentThreadId(): int {}
+
+    public static function getSharedGlobals(): ThreadSafeArray {}
+
+    public static function getRunningCount(): int {}
+
+    public function getThreadId(): int {}
+
+    public function isJoined(): bool {}
+
+    public function isStarted(): bool {}
+
+    public function join(): bool {}
+
+    public function start(int $options): bool {}
+}
+
+class Worker extends Thread
+{
+    public function collect(?callable $function = null): int {}
+
+    public function collector(Runnable $collectable): bool {}
+
+    public function getStacked(): int {}
+
+    public function isShutdown(): bool {}
+
+    public function shutdown(): bool {}
+
+    public function stack(Runnable $work): int {}
+
+    public function unstack(): ?Runnable {}
+
+    public function run(): void {}
+}
+
+class Pool
+{
+    /** @var int */
+    protected $size;
+
+    /** @var string */
+    protected $class;
+
+    /** @var array<int, Worker> */
+    protected $workers;
+
+    /** @var array<mixed> */
+    protected $ctor;
+
+    /** @var int */
+    protected $last;
+
+    /** @param array<mixed> $ctor */
+    public function __construct(int $size, string $class = Worker::class, array $ctor = []) {}
+
+    public function collect(?callable $collector = null): int {}
+
+    public function resize(int $size): void {}
+
+    public function shutdown(): void {}
+
+    public function submit(Runnable $task): int {}
+
+    public function submitTo(int $worker, Runnable $task): int {}
+}

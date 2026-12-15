@@ -1,0 +1,13 @@
+<?php
+
+declare(strict_types=1);
+
+function morton2d_encode(int $x, int $y): int {}
+
+function morton3d_encode(int $x, int $y, int $z): int {}
+
+/** @return array{int, int} */
+function morton2d_decode(int $morton): array {}
+
+/** @return array{int, int, int} */
+function morton3d_decode(int $morton): array {}
