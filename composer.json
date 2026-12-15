@@ -11,7 +11,7 @@
     ],
     "require": {
         "php": ">=8.1",
-        "nikic/php-parser": "5.10.0",
+        "nikic/php-parser": "^5.10",
         "phpstan/phpstan": "^2.1"
     },
     "require-dev": {
@@ -20,6 +20,11 @@
     "autoload-dev": {
         "psr-4": {
             "PharAction\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "platform": {
+            "php": "8.1.0"
         }
     }
 }
