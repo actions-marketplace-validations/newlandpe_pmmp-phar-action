@@ -465,4 +465,134 @@ final class PhpStanTest extends TestCase
             self::assertSame('src/demo/BadHandler.php', $finding['file']);
         }
     }
+
+    public function testIgnoreErrorsNestedPathsDoesNotSuppressDefaultSrcPath(): void
+    {
+        $pmmp = $this->fixture() . '/PocketMine-MP.phar';
+        $this->mockPocketMinePhar($pmmp);
+
+        $root = $this->fixture([
+            'phpstan.neon' => <<<'NEON'
+                parameters:
+                    excludePaths:
+                        analyse:
+                            - src/demo/Excluded.php
+                    ignoreErrors:
+                        -
+                            identifier: method.notFound
+                            message: '#ignoredCall#'
+                            paths:
+                                - src/demo/Ignored.php
+                NEON,
+            'src/demo/Ignored.php' => <<<'PHP'
+                <?php
+                declare(strict_types=1);
+                namespace demo;
+                use pocketmine\plugin\PluginBase;
+                class Ignored extends PluginBase {
+                    public function run(): void {
+                        $this->getLogger()->ignoredCall();
+                    }
+                }
+                PHP,
+            'src/demo/Excluded.php' => <<<'PHP'
+                <?php
+                declare(strict_types=1);
+                namespace demo;
+                use pocketmine\plugin\PluginBase;
+                class Excluded extends PluginBase {
+                    public function run(): void {
+                        $this->getLogger()->excludedCall();
+                    }
+                }
+                PHP,
+            'src/demo/Checked.php' => <<<'PHP'
+                <?php
+                declare(strict_types=1);
+                namespace demo;
+                use pocketmine\plugin\PluginBase;
+                class Checked extends PluginBase {
+                    public function run(): void {
+                        $this->getLogger()->checkedCall();
+                    }
+                }
+                PHP,
+        ]);
+
+        $reporter = new Reporter();
+        $phpstan = new PhpStan(
+            new PmmpResolver(new Git(), $reporter, $this->fixture()),
+            $reporter,
+            $root,
+            $this->fixture(),
+            '5',
+            '',
+            $pmmp
+        );
+
+        ob_start();
+        try {
+            $phpstan->analyse($root, ['5.0.0']);
+            $output = (string) ob_get_contents();
+        } finally {
+            ob_end_clean();
+        }
+
+        $warnings = $reporter->warnings();
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('file=src/demo/Checked.php', $output);
+        self::assertStringContainsString('checkedCall', $warnings[0]);
+    }
+
+    public function testExplicitTopLevelPathsInProjectConfigAreRespected(): void
+    {
+        $pmmp = $this->fixture() . '/PocketMine-MP.phar';
+        $this->mockPocketMinePhar($pmmp);
+
+        $root = $this->fixture([
+            'phpstan.neon' => "parameters:\n\tpaths:\n\t\t- custom\n",
+            'src/demo/Outside.php' => <<<'PHP'
+                <?php
+                declare(strict_types=1);
+                namespace demo;
+                use pocketmine\plugin\PluginBase;
+                class Outside extends PluginBase {
+                    public function run(): void {
+                        $this->getLogger()->nonExistent();
+                    }
+                }
+                PHP,
+            'custom/demo/Inside.php' => <<<'PHP'
+                <?php
+                declare(strict_types=1);
+                namespace demo;
+                use pocketmine\plugin\PluginBase;
+                class Inside extends PluginBase {
+                    public function run(): void {
+                        $this->getLogger()->info('ok');
+                    }
+                }
+                PHP,
+        ]);
+
+        $reporter = new Reporter();
+        $phpstan = new PhpStan(
+            new PmmpResolver(new Git(), $reporter, $this->fixture()),
+            $reporter,
+            $root,
+            $this->fixture(),
+            '5',
+            '',
+            $pmmp
+        );
+
+        ob_start();
+        try {
+            $phpstan->analyse($root, ['5.0.0']);
+        } finally {
+            ob_end_clean();
+        }
+
+        self::assertSame([], $reporter->warnings());
+    }
 }

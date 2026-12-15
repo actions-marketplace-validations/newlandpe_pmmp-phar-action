@@ -215,24 +215,112 @@ final class PhpStan
         }
         $visited[$config] = true;
         $contents = (string) file_get_contents($config);
-        if (preg_match('/^\s*paths\s*:/m', $contents) === 1) {
+        if (self::hasTopLevelParameter($contents, 'paths')) {
             return true;
         }
-        if (preg_match('/^\s*includes\s*:\s*\n((?:\s+-.*\n)*)/m', $contents, $match) === 1) {
-            foreach (explode("\n", $match[1]) as $line) {
-                if (preg_match('/^\s*-\s*([^\s#]+)/', $line, $item) !== 1) {
-                    continue;
-                }
-                $included = trim($item[1], "\"'");
-                if (!str_starts_with($included, '/')) {
-                    $included = dirname($config) . '/' . $included;
-                }
-                if ($this->declaresPaths($included, $visited)) {
-                    return true;
-                }
+        foreach (self::includedConfigPaths($contents, dirname($config)) as $included) {
+            if ($this->declaresPaths($included, $visited)) {
+                return true;
             }
         }
         return false;
+    }
+
+    private static function hasTopLevelParameter(string $contents, string $name): bool
+    {
+        $inParameters = false;
+        $paramIndent = null;
+        $quotedName = preg_quote($name, '/');
+
+        foreach (preg_split('/\R/', $contents) ?: [] as $line) {
+            if (trim($line) === '' || str_starts_with(ltrim($line), '#')) {
+                continue;
+            }
+            if (preg_match('/^([ \t]*)(.*)$/', $line, $match) !== 1) {
+                continue;
+            }
+            $indent = $match[1];
+            $body = $match[2];
+
+            if ($indent === '') {
+                $inParameters = false;
+                $paramIndent = null;
+                if (preg_match('/^parameters\s*:(.*)$/', $body, $pm) === 1) {
+                    $rest = trim($pm[1]);
+                    if ($rest !== '' && !str_starts_with($rest, '#')) {
+                        if (preg_match('/(?<![\w-])' . $quotedName . '\s*:/', $rest) === 1) {
+                            return true;
+                        }
+                    } else {
+                        $inParameters = true;
+                    }
+                }
+                continue;
+            }
+
+            if (!$inParameters) {
+                continue;
+            }
+
+            if ($paramIndent === null) {
+                $paramIndent = $indent;
+            }
+
+            if ($indent === $paramIndent && preg_match('/^' . $quotedName . '\s*:/', $body) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return list<string> */
+    private static function includedConfigPaths(string $contents, string $baseDir): array
+    {
+        $paths = [];
+        $inIncludes = false;
+
+        foreach (preg_split('/\R/', $contents) ?: [] as $line) {
+            if (trim($line) === '' || str_starts_with(ltrim($line), '#')) {
+                continue;
+            }
+            if (preg_match('/^([ \t]*)(.*)$/', $line, $match) !== 1) {
+                continue;
+            }
+            $indent = $match[1];
+            $body = $match[2];
+
+            if ($indent === '') {
+                $inIncludes = false;
+                if (preg_match('/^includes\s*:(.*)$/', $body, $im) === 1) {
+                    $rest = trim($im[1]);
+                    if (preg_match('/^\[(.*)\](?:\s*#.*)?$/', $rest, $inline) === 1) {
+                        foreach (explode(',', $inline[1]) as $item) {
+                            $included = trim($item, " \t\"'");
+                            if ($included !== '') {
+                                $paths[] = str_starts_with($included, '/') ? $included : $baseDir . '/' . $included;
+                            }
+                        }
+                    } elseif ($rest === '' || str_starts_with($rest, '#')) {
+                        $inIncludes = true;
+                    }
+                }
+                continue;
+            }
+
+            if (!$inIncludes) {
+                continue;
+            }
+
+            if (preg_match('/^-\s*([^\s#]+)/', $body, $item) === 1) {
+                $included = trim($item[1], "\"'");
+                if ($included !== '') {
+                    $paths[] = str_starts_with($included, '/') ? $included : $baseDir . '/' . $included;
+                }
+            }
+        }
+
+        return $paths;
     }
 
     /** @return array{stdout: string, stderr: string, exit: int} */
