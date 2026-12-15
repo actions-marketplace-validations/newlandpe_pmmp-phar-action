@@ -92,7 +92,7 @@ Poggit kept a database of virion builds. This action reads the virion's git repo
 1. Tags satisfying `version` are tried, newest first. The `virion.yml` at that tag must also satisfy `version` and the plugin's `api`.
 2. If none does, the default branch is used and a warning names the commit.
 
-For reproducible builds, pin a tag, branch or full commit SHA with `ref:`. `branch:` also works. Virions declaring their own `libs` are handled recursively.
+To pin a virion to an exact revision, specify a tag, branch or full commit SHA with `ref:`. `branch:` also works. Virions declaring their own `libs` are handled recursively.
 
 ### Composer
 
