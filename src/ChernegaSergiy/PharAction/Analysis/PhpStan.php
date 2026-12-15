@@ -164,7 +164,7 @@ final class PhpStan
     /** @return list<string> */
     private function stubs(): array
     {
-        $directory = $this->stubsDirectory ?? dirname(__DIR__, 2) . '/stubs';
+        $directory = $this->stubsDirectory ?? dirname(__DIR__, 4) . '/stubs';
         $files = glob(rtrim($directory, '/') . '/*.stub') ?: [];
         sort($files);
         return array_values($files);
@@ -201,7 +201,7 @@ final class PhpStan
     /** @return array{stdout: string, stderr: string, exit: int} */
     private function run(string $cwd, string $configFile): array
     {
-        $binary = $this->binary ?? (is_file(dirname(__DIR__, 2) . '/vendor/bin/phpstan') ? dirname(__DIR__, 2) . '/vendor/bin/phpstan' : 'phpstan');
+        $binary = $this->binary ?? (is_file(dirname(__DIR__, 4) . '/vendor/bin/phpstan') ? dirname(__DIR__, 4) . '/vendor/bin/phpstan' : 'phpstan');
         $command = is_file($binary) ? [PHP_BINARY, '-d', 'opcache.enable_cli=0', $binary] : [$binary];
         $command = [...$command, 'analyse', '--no-progress', '--no-interaction', '--error-format=json', '--memory-limit=1G', '-c', $configFile];
 
