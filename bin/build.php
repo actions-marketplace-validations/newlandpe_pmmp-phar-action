@@ -14,7 +14,7 @@ use PharAction\ProjectConfig;
 use PharAction\Reporter;
 use PharAction\Yaml;
 
-require __DIR__ . '/../src/autoload.php';
+require __DIR__ . '/../vendor/autoload.php';
 
 $input = static fn (string $name, string $default = ''): string => getenv("INPUT_$name") ?: $default;
 $reporter = new Reporter();
