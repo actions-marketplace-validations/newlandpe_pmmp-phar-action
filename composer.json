@@ -17,6 +17,11 @@
     "require-dev": {
         "phpunit/phpunit": "^10.5 || ^11.5"
     },
+    "autoload": {
+        "psr-4": {
+            "PharAction\\": "src/"
+        }
+    },
     "autoload-dev": {
         "psr-4": {
             "PharAction\\Tests\\": "tests/"
