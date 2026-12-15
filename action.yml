@@ -29,6 +29,10 @@ inputs:
     description: 'Fail the build when there are lint warnings'
     required: false
     default: 'false'
+  summary:
+    description: 'Write a build and PHPStan report to the GitHub Job Summary'
+    required: false
+    default: 'true'
   phpstan:
     description: 'Run PHPStan static analysis on each project'
     required: false
@@ -126,6 +130,7 @@ runs:
         INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
         INPUT_TOKEN: ${{ inputs.token }}
         INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_SUMMARY: ${{ inputs.summary }}
         INPUT_PHPSTAN: ${{ inputs.phpstan }}
         INPUT_PHPSTAN_LEVEL: ${{ inputs.phpstan-level }}
         INPUT_PHPSTAN_CONFIG: ${{ inputs.phpstan-config }}
