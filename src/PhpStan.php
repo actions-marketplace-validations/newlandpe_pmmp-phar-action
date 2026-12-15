@@ -1,0 +1,240 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PharAction;
+
+/** Runs PHPStan against a project with PocketMine-MP, virions and Composer dependencies. */
+final class PhpStan
+{
+    public function __construct(
+        private readonly PmmpResolver $pmmp,
+        private readonly Reporter $reporter,
+        private readonly string $root,
+        private readonly string $workDirectory,
+        private readonly string $defaultLevel = '5',
+        private readonly string $configOverride = '',
+        private readonly string $pmmpVersion = '',
+        private readonly ?string $binary = null,
+        private readonly ?string $stubsDirectory = null
+    ) {
+    }
+
+    /**
+     * @param list<string> $apis
+     * @param list<string> $scanDirectories
+     */
+    public function analyse(string $projectDirectory, array $apis, array $scanDirectories = [], ?string $vendorAutoload = null): void
+    {
+        $userConfig = $this->findConfig($projectDirectory);
+        $srcDirectory = "$projectDirectory/src";
+        if ($userConfig === null && !is_dir($srcDirectory)) {
+            return;
+        }
+
+        $pmmpAutoload = PmmpResolver::autoloadFile($this->pmmp->resolve($apis, $this->pmmpVersion));
+        $stage = $this->workDirectory . '/phpstan-' . bin2hex(random_bytes(6));
+        mkdir($stage, 0700, true);
+
+        $this->writeDefaults($stage, $srcDirectory, $userConfig);
+        $this->writeConfig($stage, $userConfig, $pmmpAutoload, $vendorAutoload, $scanDirectories);
+
+        $output = $this->run($projectDirectory, "$stage/phpstan.neon");
+        $this->report($output['stdout'], $output['stderr'], $output['exit']);
+    }
+
+    private function findConfig(string $projectDirectory): ?string
+    {
+        if ($this->configOverride !== '') {
+            if (str_starts_with($this->configOverride, '/')) {
+                if (!is_file($this->configOverride)) {
+                    throw new BuildException("PHPStan config not found: {$this->configOverride}");
+                }
+                return $this->configOverride;
+            }
+            foreach ([$projectDirectory, $this->root] as $base) {
+                $candidate = Paths::join($base, $this->configOverride);
+                if (is_file($candidate)) {
+                    return $candidate;
+                }
+            }
+            throw new BuildException("PHPStan config not found: {$this->configOverride}");
+        }
+        foreach (['phpstan.neon', 'phpstan.neon.dist'] as $name) {
+            if (is_file("$projectDirectory/$name")) {
+                return "$projectDirectory/$name";
+            }
+        }
+        return null;
+    }
+
+    private function writeDefaults(string $stage, string $srcDirectory, ?string $userConfig): void
+    {
+        $lines = ['parameters:'];
+        $level = trim($this->defaultLevel);
+        $lines[] = "\tlevel: " . (ctype_digit($level) || $level === 'max' ? $level : self::neonString($level));
+        if (!$this->declaresPaths($userConfig) && is_dir($srcDirectory)) {
+            $lines[] = "\tpaths:";
+            $lines[] = "\t\t- " . self::neonString($srcDirectory);
+        }
+        file_put_contents("$stage/defaults.neon", implode("\n", $lines) . "\n");
+    }
+
+    /**
+     * @param list<string> $scanDirectories
+     */
+    private function writeConfig(
+        string $stage,
+        ?string $userConfig,
+        string $pmmpAutoload,
+        ?string $vendorAutoload,
+        array $scanDirectories
+    ): void {
+        $lines = [
+            'includes:',
+            "\t- " . self::neonString("$stage/defaults.neon"),
+        ];
+        if ($userConfig !== null) {
+            $lines[] = "\t- " . self::neonString($userConfig);
+        }
+
+        $lines[] = 'parameters:';
+        $lines[] = "\ttmpDir: " . self::neonString("$stage/cache");
+
+        $bootstrap = [$pmmpAutoload];
+        if ($vendorAutoload !== null && is_file($vendorAutoload)) {
+            $bootstrap[] = $vendorAutoload;
+        }
+        $lines[] = "\tbootstrapFiles:";
+        foreach ($bootstrap as $file) {
+            $lines[] = "\t\t- " . self::neonString($file);
+        }
+
+        $scans = array_values(array_unique(array_filter($scanDirectories, 'is_dir')));
+        if ($scans !== []) {
+            $lines[] = "\tscanDirectories:";
+            foreach ($scans as $directory) {
+                $lines[] = "\t\t- " . self::neonString($directory);
+            }
+        }
+
+        $stubs = $this->stubs();
+        if ($stubs !== []) {
+            // Stubs go into both scanFiles (discovery without C extensions) and stubFiles (PHPDoc overrides).
+            $lines[] = "\tscanFiles:";
+            foreach ($stubs as $stub) {
+                $lines[] = "\t\t- " . self::neonString($stub);
+            }
+            $lines[] = "\tstubFiles:";
+            foreach ($stubs as $stub) {
+                $lines[] = "\t\t- " . self::neonString($stub);
+            }
+        }
+
+        file_put_contents("$stage/phpstan.neon", implode("\n", $lines) . "\n");
+    }
+
+    /** @return list<string> */
+    private function stubs(): array
+    {
+        $directory = $this->stubsDirectory ?? dirname(__DIR__) . '/stubs';
+        $files = glob(rtrim($directory, '/') . '/*.stub') ?: [];
+        sort($files);
+        return array_values($files);
+    }
+
+    /** @param array<string, true> $visited */
+    private function declaresPaths(?string $config, array &$visited = []): bool
+    {
+        if ($config === null || isset($visited[$config]) || !is_file($config)) {
+            return false;
+        }
+        $visited[$config] = true;
+        $contents = (string) file_get_contents($config);
+        if (preg_match('/^\s*paths\s*:/m', $contents) === 1) {
+            return true;
+        }
+        if (preg_match('/^\s*includes\s*:\s*\n((?:\s+-.*\n)*)/m', $contents, $match) === 1) {
+            foreach (explode("\n", $match[1]) as $line) {
+                if (preg_match('/^\s*-\s*([^\s#]+)/', $line, $item) !== 1) {
+                    continue;
+                }
+                $included = trim($item[1], "\"'");
+                if (!str_starts_with($included, '/')) {
+                    $included = dirname($config) . '/' . $included;
+                }
+                if ($this->declaresPaths($included, $visited)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** @return array{stdout: string, stderr: string, exit: int} */
+    private function run(string $cwd, string $configFile): array
+    {
+        $binary = $this->binary ?? (is_file(dirname(__DIR__) . '/vendor/bin/phpstan') ? dirname(__DIR__) . '/vendor/bin/phpstan' : 'phpstan');
+        $command = is_file($binary) ? [PHP_BINARY, '-d', 'opcache.enable_cli=0', $binary] : [$binary];
+        $command = [...$command, 'analyse', '--no-progress', '--no-interaction', '--error-format=json', '--memory-limit=1G', '-c', $configFile];
+
+        $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $cwd);
+        if (!is_resource($process)) {
+            throw new BuildException('Failed to start PHPStan process');
+        }
+        $stdout = (string) stream_get_contents($pipes[1]);
+        $stderr = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $exit = proc_close($process);
+
+        return ['stdout' => $stdout, 'stderr' => $stderr, 'exit' => $exit];
+    }
+
+    private function report(string $stdout, string $stderr, int $exit): void
+    {
+        $data = json_decode($stdout, true);
+        if (!is_array($data) || !isset($data['totals'])) {
+            $detail = trim($stderr !== '' ? $stderr : $stdout);
+            throw new BuildException('PHPStan failed' . ($detail !== '' ? ": $detail" : ''));
+        }
+
+        foreach ((array) ($data['errors'] ?? []) as $error) {
+            $this->reporter->warning('PHPStan: ' . (string) $error);
+        }
+        foreach ((array) ($data['files'] ?? []) as $file => $entry) {
+            $path = $this->relativePath((string) $file);
+            foreach ((array) ($entry['messages'] ?? []) as $message) {
+                $line = isset($message['line']) && is_int($message['line']) ? $message['line'] : null;
+                $this->reporter->warning('PHPStan: ' . (string) ($message['message'] ?? ''), $path, $line);
+            }
+        }
+
+        $total = (int) ($data['totals']['errors'] ?? 0) + (int) ($data['totals']['file_errors'] ?? 0);
+        if ($exit === 0 && $total === 0) {
+            $this->reporter->info('PHPStan passed with no errors');
+        } elseif ($total === 0) {
+            $detail = trim($stderr !== '' ? $stderr : $stdout);
+            throw new BuildException("PHPStan exited with code $exit" . ($detail !== '' ? ": $detail" : ''));
+        } else {
+            $this->reporter->info("PHPStan reported $total issue(s)");
+        }
+    }
+
+    private function relativePath(string $file): string
+    {
+        $normalized = str_replace('\\', '/', $file);
+        foreach (array_filter([(string) realpath($this->root), rtrim($this->root, '/')]) as $root) {
+            $prefix = rtrim(str_replace('\\', '/', $root), '/') . '/';
+            if (str_starts_with($normalized, $prefix)) {
+                return substr($normalized, strlen($prefix));
+            }
+        }
+        return $file;
+    }
+
+    private static function neonString(string $value): string
+    {
+        return "'" . str_replace("'", "''", $value) . "'";
+    }
+}
