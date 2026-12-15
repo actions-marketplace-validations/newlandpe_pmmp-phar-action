@@ -49,6 +49,10 @@ inputs:
     description: 'Maximum time in seconds for PHPStan analysis (0 to disable)'
     required: false
     default: '600'
+  phpstan-fail:
+    description: 'Fail the build when PHPStan reports issues, independent of strict'
+    required: false
+    default: 'false'
   pmmp-version:
     description: 'PocketMine-MP release version or PHAR path for PHPStan (default: latest matching api)'
     required: false
@@ -127,6 +131,7 @@ runs:
         INPUT_PHPSTAN_CONFIG: ${{ inputs.phpstan-config }}
         INPUT_PHPSTAN_DEPS: ${{ inputs.phpstan-deps }}
         INPUT_PHPSTAN_TIMEOUT: ${{ inputs.phpstan-timeout }}
+        INPUT_PHPSTAN_FAIL: ${{ inputs.phpstan-fail }}
         INPUT_PMMP_VERSION: ${{ inputs.pmmp-version }}
         INPUT_PMMP_CACHE_DIR: ${{ inputs.pmmp-cache != 'false' && format('{0}/pmmp-phar-cache', runner.temp) || '' }}
         ACTION_PATH: ${{ github.action_path }}
