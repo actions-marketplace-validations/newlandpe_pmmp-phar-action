@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests;
 
-use PharAction\Virion;
+use ChernegaSergiy\PharAction\Virion;
 
 final class VirionTest extends TestCase
 {

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests;
 
-use PharAction\BuildException;
-use PharAction\Git;
-use PharAction\PharWriter;
-use PharAction\PmmpResolver;
-use PharAction\Reporter;
+use ChernegaSergiy\PharAction\BuildException;
+use ChernegaSergiy\PharAction\Git;
+use ChernegaSergiy\PharAction\PharWriter;
+use ChernegaSergiy\PharAction\PmmpResolver;
+use ChernegaSergiy\PharAction\Reporter;
 
 final class PmmpResolverTest extends TestCase
 {

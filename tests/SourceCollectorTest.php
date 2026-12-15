@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests;
 
-use PharAction\ProjectConfig;
-use PharAction\SourceCollector;
+use ChernegaSergiy\PharAction\ProjectConfig;
+use ChernegaSergiy\PharAction\SourceCollector;
 
 final class SourceCollectorTest extends TestCase
 {

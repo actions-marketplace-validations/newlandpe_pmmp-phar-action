@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests;
 
-use PharAction\ComposerVendor;
-use PharAction\Reporter;
+use ChernegaSergiy\PharAction\ComposerVendor;
+use ChernegaSergiy\PharAction\Reporter;
 
 final class ComposerVendorTest extends TestCase
 {

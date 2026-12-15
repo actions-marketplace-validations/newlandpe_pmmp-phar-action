@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests;
 
-use PharAction\Builder;
-use PharAction\Git;
-use PharAction\PhpStan;
-use PharAction\PluginDepResolver;
-use PharAction\PmmpResolver;
-use PharAction\ProjectConfig;
-use PharAction\Reporter;
+use ChernegaSergiy\PharAction\Builder;
+use ChernegaSergiy\PharAction\Git;
+use ChernegaSergiy\PharAction\PhpStan;
+use ChernegaSergiy\PharAction\PluginDepResolver;
+use ChernegaSergiy\PharAction\PmmpResolver;
+use ChernegaSergiy\PharAction\ProjectConfig;
+use ChernegaSergiy\PharAction\Reporter;
 
 final class BuilderTest extends TestCase
 {
@@ -201,7 +201,7 @@ final class BuilderTest extends TestCase
                 }
                 PHP,
         ]);
-        \PharAction\PharWriter::write("$root/DepPhar.phar", [
+        \ChernegaSergiy\PharAction\PharWriter::write("$root/DepPhar.phar", [
             'plugin.yml' => "name: DepPhar\nversion: 1.0.0\nmain: depphar\\Service\napi: 5.0.0\n",
             'src/depphar/Service.php' => "<?php\nnamespace depphar;\nclass Service { public function name(): string { return 'phar'; } }\n",
         ], ['name' => 'DepPhar'], '<?php __HALT_COMPILER();', false);

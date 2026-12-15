@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests;
 
-use PharAction\JobSummary;
+use ChernegaSergiy\PharAction\JobSummary;
 
 final class JobSummaryTest extends TestCase
 {

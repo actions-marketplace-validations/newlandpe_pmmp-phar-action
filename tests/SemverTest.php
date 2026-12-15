@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests;
 
-use PharAction\Semver;
+use ChernegaSergiy\PharAction\Semver;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class SemverTest extends TestCase

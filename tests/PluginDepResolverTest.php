@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests;
 
-use PharAction\Git;
-use PharAction\PharWriter;
-use PharAction\PluginDepResolver;
-use PharAction\Reporter;
+use ChernegaSergiy\PharAction\Git;
+use ChernegaSergiy\PharAction\PharWriter;
+use ChernegaSergiy\PharAction\PluginDepResolver;
+use ChernegaSergiy\PharAction\Reporter;
 
 final class PluginDepResolverTest extends TestCase
 {

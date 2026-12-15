@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests;
 
-use PharAction\BuildException;
-use PharAction\Linter;
-use PharAction\Reporter;
+use ChernegaSergiy\PharAction\BuildException;
+use ChernegaSergiy\PharAction\Linter;
+use ChernegaSergiy\PharAction\Reporter;
 
 final class LinterTest extends TestCase
 {

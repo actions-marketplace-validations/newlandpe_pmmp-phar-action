@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests;
 
-use PharAction\BuildException;
-use PharAction\Paths;
+use ChernegaSergiy\PharAction\BuildException;
+use ChernegaSergiy\PharAction\Paths;
 
 final class PathsTest extends TestCase
 {
