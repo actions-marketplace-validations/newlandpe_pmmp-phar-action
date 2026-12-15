@@ -59,6 +59,7 @@ jobs:
 | `phpstan`        | `true`             | Run PHPStan static analysis on each project               |
 | `phpstan-level`  | `5`                | Default PHPStan rule level without `phpstan.neon`         |
 | `phpstan-config` |                    | Path to a custom PHPStan configuration file               |
+| `phpstan-deps`   |                    | Plugin dependencies (`depend`/`softdepend`) for PHPStan   |
 | `pmmp-version`   | latest for `api`   | PocketMine-MP release tag or PHAR path for PHPStan        |
 | `php-extensions` |                    | Extra PHP extensions for `setup-php`, comma-separated     |
 
@@ -123,6 +124,7 @@ Static analysis runs on every project before virion and Composer shading, report
 
 - **PocketMine-MP & extensions**: The latest `PocketMine-MP.phar` release matching the project's `api` is downloaded and cached automatically, alongside bundled stubs for PocketMine-MP's C extensions (`pmmpthread`, `chunkutils2`, `encoding`, `leveldb`, `crypto`, `morton`, `igbinary`, `libdeflate`, `xxhash`). Override the version or path with `pmmp-version`.
 - **Virions & Composer**: Unshaded virions from `libs` and runtime packages from `composer.json` are included automatically so their types resolve during analysis.
+- **Plugin dependencies (`depend` / `softdepend`)**: Sibling plugins declared in the same `.poggit.yml` are included automatically when named in `depend` or `softdepend`. External plugins can be supplied via `phpstan-deps` (one per line: local `.phar` files, plugin directories, directories of `.phar` files, direct `.phar` URLs, or GitHub `owner/repo[/project][@ref]`) or per project in `.poggit.yml` under `lint.phpstanDeps` (string or `{ src, version, branch, ref }` entries).
 - **Configuration**: If the project contains `phpstan.neon` or `phpstan.neon.dist` (or `phpstan-config` is set), its rules, `level`, and `ignoreErrors` are used; otherwise `phpstan-level` (default `5`) applies to `src/`.
 - **Disabling**: Set `phpstan: 'false'` in the workflow, or disable per project in `.poggit.yml` with `lint: { phpstan: false }` (or `lint: false`).
 
