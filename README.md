@@ -149,7 +149,7 @@ By default (`summary: 'true'`), each run writes a Markdown summary to the GitHub
 
 ```sh
 composer install
-php -d phar.readonly=0 tests/run.php
+php -d phar.readonly=0 vendor/bin/phpunit
 ```
 
 Requires PHP 8.1+ with `yaml` and `zlib`, plus `git` and Composer.
