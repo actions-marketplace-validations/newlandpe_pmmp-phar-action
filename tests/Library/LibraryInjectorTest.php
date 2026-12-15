@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests\Library;
 
 use ChernegaSergiy\PharAction\Library\LibraryInjector;
 use ChernegaSergiy\PharAction\Library\VirionResolver;
 use ChernegaSergiy\PharAction\Reporting\Reporter;
 use ChernegaSergiy\PharAction\Support\Git;
+use ChernegaSergiy\PharAction\Tests\TestCase;
 
 final class LibraryInjectorTest extends TestCase
 {

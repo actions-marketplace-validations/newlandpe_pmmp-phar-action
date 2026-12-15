@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests\Analysis;
 
 use ChernegaSergiy\PharAction\Analysis\PmmpResolver;
 use ChernegaSergiy\PharAction\BuildException;
 use ChernegaSergiy\PharAction\Phar\PharWriter;
 use ChernegaSergiy\PharAction\Reporting\Reporter;
 use ChernegaSergiy\PharAction\Support\Git;
+use ChernegaSergiy\PharAction\Tests\TestCase;
 
 final class PmmpResolverTest extends TestCase
 {
@@ -151,7 +152,7 @@ final class PmmpResolverTest extends TestCase
                 'INPUT_PMMP_VERSION' => '',
             ], $extraEnv);
             $process = proc_open(
-                [PHP_BINARY, dirname(__DIR__) . '/bin/pmmp-cache-key.php'],
+                [PHP_BINARY, dirname(__DIR__, 2) . '/bin/pmmp-cache-key.php'],
                 [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
                 $pipes,
                 $workspace,

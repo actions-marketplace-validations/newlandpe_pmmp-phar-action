@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests\Reporting;
 
 use ChernegaSergiy\PharAction\Reporting\JobSummary;
+use ChernegaSergiy\PharAction\Tests\TestCase;
 
 final class JobSummaryTest extends TestCase
 {
@@ -105,7 +106,7 @@ final class JobSummaryTest extends TestCase
                 'INPUT_SUMMARY' => 'true',
             ], $extraEnv);
             $process = proc_open(
-                [PHP_BINARY, '-d', 'phar.readonly=0', dirname(__DIR__) . '/bin/build.php'],
+                [PHP_BINARY, '-d', 'phar.readonly=0', dirname(__DIR__, 2) . '/bin/build.php'],
                 [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
                 $pipes,
                 $workspace,

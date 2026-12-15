@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests\Support;
 
 use ChernegaSergiy\PharAction\Support\Git;
+use ChernegaSergiy\PharAction\Tests\TestCase;
 
 final class GitTest extends TestCase
 {

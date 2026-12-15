@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests;
+namespace ChernegaSergiy\PharAction\Tests\Shading;
 
 use ChernegaSergiy\PharAction\Shading\PhpSymbols;
 use ChernegaSergiy\PharAction\Shading\SymbolShader;
 use ChernegaSergiy\PharAction\Shading\SymbolTable;
+use ChernegaSergiy\PharAction\Tests\TestCase;
 
 final class SymbolShaderTest extends TestCase
 {
