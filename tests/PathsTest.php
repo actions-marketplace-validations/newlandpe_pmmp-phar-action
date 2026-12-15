@@ -2,18 +2,21 @@
 
 declare(strict_types=1);
 
+namespace PharAction\Tests;
+
 use PharAction\BuildException;
 use PharAction\Paths;
 
-test('paths are normalized', function (): void {
-    same('a/c', Paths::normalize('./a//b/../c/'));
-});
-
-test('paths cannot leave the repository', function (): void {
-    try {
-        Paths::normalize('a/../../etc');
-    } catch (BuildException) {
-        return;
+final class PathsTest extends TestCase
+{
+    public function testPathsAreNormalized(): void
+    {
+        self::assertSame('a/c', Paths::normalize('./a//b/../c/'));
     }
-    throw new RuntimeException('traversal was accepted');
-});
+
+    public function testPathsCannotLeaveRepository(): void
+    {
+        $this->expectException(BuildException::class);
+        Paths::normalize('a/../../etc');
+    }
+}
