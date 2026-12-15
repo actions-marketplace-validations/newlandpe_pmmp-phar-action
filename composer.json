@@ -1,6 +1,6 @@
 {
     "name": "newlandpe/pmmp-phar-action",
-    "description": "Build-time dependencies of the action",
+    "description": "Build-time dependencies of the action.",
     "type": "project",
     "license": "LicenseRef-CSSM-Unlimited-2.0",
     "authors": [
