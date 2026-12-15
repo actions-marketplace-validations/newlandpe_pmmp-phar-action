@@ -5,6 +5,7 @@ declare(strict_types=1);
 use PharAction\Git;
 use PharAction\PharWriter;
 use PharAction\PhpStan;
+use PharAction\PluginDepResolver;
 use PharAction\PmmpResolver;
 use PharAction\Reporter;
 
@@ -151,4 +152,51 @@ test('project phpstan.neon overrides default level and applies ignoreErrors', fu
     // Level 8 flags string|null passed to Logger::info(string), while ignoredCall() is suppressed.
     same(1, count($reporter->warnings()));
     same(true, str_contains($reporter->warnings()[0], 'string|null'));
+});
+
+test('PHPStan analyses plugin with extracted dependency PHAR and extra bootstrap files', function (): void {
+    $pmmp = fixture([]) . '/PocketMine-MP.phar';
+    mockPocketMinePhar($pmmp);
+
+    $root = fixture([
+        'plugin.yml' => "name: Consumer\nversion: 1.0.0\nmain: consumer\\Main\napi: 5.0.0\ndepend: [EconomyAPI]\n",
+        'src/consumer/Main.php' => <<<'PHP'
+            <?php
+            declare(strict_types=1);
+            namespace consumer;
+            use dep\EconomyAPI;
+            use pocketmine\plugin\PluginBase;
+            class Main extends PluginBase {
+                public function check(EconomyAPI $api): void {
+                    $this->getLogger()->info($api->balance()->format());
+                }
+            }
+            PHP,
+    ]);
+
+    PharWriter::write("$root/EconomyAPI.phar", [
+        'plugin.yml' => "name: EconomyAPI\nversion: 1.0.0\nmain: dep\\EconomyAPI\napi: 5.0.0\n",
+        'src/dep/EconomyAPI.php' => <<<'PHP'
+            <?php
+            declare(strict_types=1);
+            namespace dep;
+            use EcoVendor\Money;
+            class EconomyAPI {
+                public function balance(): Money { return new Money(); }
+            }
+            PHP,
+        'vendor/autoload.php' => "<?php\nrequire_once __DIR__ . '/Money.php';\n",
+        'vendor/Money.php' => "<?php\nnamespace EcoVendor;\nclass Money { public function format(): string { return '100'; } }\n",
+    ], ['name' => 'EconomyAPI'], '<?php __HALT_COMPILER();', false);
+
+    $work = fixture([]);
+    $reporter = new Reporter();
+    $git = new Git();
+    $depResolver = new PluginDepResolver($git, $reporter, $root, $work);
+    $deps = $depResolver->resolve(["$root/EconomyAPI.phar"], $root, ['5.0.0']);
+
+    $phpstan = new PhpStan(new PmmpResolver($git, $reporter, $work), $reporter, $root, $work, '5', '', $pmmp);
+    $phpstan->analyse($root, ['5.0.0'], $deps['scanDirectories'], null, $deps['bootstrapFiles']);
+
+    same([], $reporter->warnings());
 });

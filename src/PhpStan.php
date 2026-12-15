@@ -23,9 +23,15 @@ final class PhpStan
     /**
      * @param list<string> $apis
      * @param list<string> $scanDirectories
+     * @param list<string> $extraBootstrapFiles
      */
-    public function analyse(string $projectDirectory, array $apis, array $scanDirectories = [], ?string $vendorAutoload = null): void
-    {
+    public function analyse(
+        string $projectDirectory,
+        array $apis,
+        array $scanDirectories = [],
+        ?string $vendorAutoload = null,
+        array $extraBootstrapFiles = []
+    ): void {
         $userConfig = $this->findConfig($projectDirectory);
         $srcDirectory = "$projectDirectory/src";
         if ($userConfig === null && !is_dir($srcDirectory)) {
@@ -37,7 +43,7 @@ final class PhpStan
         mkdir($stage, 0700, true);
 
         $this->writeDefaults($stage, $srcDirectory, $userConfig);
-        $this->writeConfig($stage, $userConfig, $pmmpAutoload, $vendorAutoload, $scanDirectories);
+        $this->writeConfig($stage, $userConfig, $pmmpAutoload, $vendorAutoload, $scanDirectories, $extraBootstrapFiles);
 
         $output = $this->run($projectDirectory, "$stage/phpstan.neon");
         $this->report($output['stdout'], $output['stderr'], $output['exit']);
@@ -82,13 +88,15 @@ final class PhpStan
 
     /**
      * @param list<string> $scanDirectories
+     * @param list<string> $extraBootstrapFiles
      */
     private function writeConfig(
         string $stage,
         ?string $userConfig,
         string $pmmpAutoload,
         ?string $vendorAutoload,
-        array $scanDirectories
+        array $scanDirectories,
+        array $extraBootstrapFiles = []
     ): void {
         $lines = [
             'includes:',
@@ -105,6 +113,12 @@ final class PhpStan
         if ($vendorAutoload !== null && is_file($vendorAutoload)) {
             $bootstrap[] = $vendorAutoload;
         }
+        foreach ($extraBootstrapFiles as $file) {
+            if (is_file($file)) {
+                $bootstrap[] = $file;
+            }
+        }
+        $bootstrap = array_values(array_unique($bootstrap));
         $lines[] = "\tbootstrapFiles:";
         foreach ($bootstrap as $file) {
             $lines[] = "\t\t- " . self::neonString($file);
