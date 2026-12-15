@@ -29,6 +29,16 @@ test('a plugin and a virion are built into PHARs', function (): void {
     same(true, is_file("phar://{$virion['path']}/src/v/L/L.php"));
     same('2.0.0', $virion['version']);
     same(hash_file('sha256', $plugin['path']), substr((string) file_get_contents($plugin['path'] . '.sha256'), 0, 64));
+    same('Demo', $plugin['project']);
+    same('plugin', $plugin['type']);
+    same(['5.0.0'], $plugin['apis']);
+    same(filesize($plugin['path']), $plugin['size']);
+    same(hash_file('sha256', $plugin['path']), $plugin['sha256']);
+    same([], $plugin['virions']);
+    same(['enabled' => false, 'pmmp' => null, 'issues' => 0], $plugin['phpstan']);
+    same([], $plugin['findings']);
+    same('virion', $virion['type']);
+    same([], $virion['apis']);
 });
 
 test('Builder runs PHPStan before shading virions and vendor packages', function (): void {
@@ -291,9 +301,11 @@ test('PHPStan failOnError tracks errors independently of Linter warnings', funct
     $git2 = new Git();
     $stan2 = new PhpStan(new PmmpResolver($git2, $rep2, $work2), $rep2, $rootBad, $work2, '5', '', $pmmp, null, null, 600, true);
     ob_start();
-    (new Builder($rootBad, "$rootBad/build", $work2, $rep2, $git2, '', '', '', $stan2))->build(new ProjectConfig('Bad', ''));
+    $builtBad = (new Builder($rootBad, "$rootBad/build", $work2, $rep2, $git2, '', '', '', $stan2))->build(new ProjectConfig('Bad', ''));
     ob_end_clean();
     same([], $rep2->warnings());
     same(1, count($rep2->findings('phpstan')));
     same('error', $rep2->findings('phpstan')[0]['severity']);
+    same(['enabled' => true, 'pmmp' => 'PocketMine-MP.phar', 'issues' => 1], $builtBad['phpstan']);
+    same($rep2->findings('phpstan'), $builtBad['findings']);
 });
