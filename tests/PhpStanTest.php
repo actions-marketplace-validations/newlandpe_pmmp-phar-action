@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PharAction\BuildException;
 use PharAction\Git;
 use PharAction\PharWriter;
 use PharAction\PhpStan;
@@ -199,4 +200,41 @@ test('PHPStan analyses plugin with extracted dependency PHAR and extra bootstrap
     $phpstan->analyse($root, ['5.0.0'], $deps['scanDirectories'], null, $deps['bootstrapFiles']);
 
     same([], $reporter->warnings());
+});
+
+test('PHPStan terminates process and throws BuildException when timeout is exceeded', function (): void {
+    $pmmp = fixture([]) . '/PocketMine-MP.phar';
+    mockPocketMinePhar($pmmp);
+
+    $root = fixture([
+        'src/demo/Main.php' => "<?php\nnamespace demo;\nclass Main {}\n",
+        'slow-phpstan.php' => "<?php\nsleep(5);\n",
+    ]);
+
+    $work = fixture([]);
+    $reporter = new Reporter();
+    $phpstan = new PhpStan(
+        new PmmpResolver(new Git(), $reporter, $work),
+        $reporter,
+        $root,
+        $work,
+        '5',
+        '',
+        $pmmp,
+        "$root/slow-phpstan.php",
+        null,
+        1
+    );
+
+    $started = microtime(true);
+    $message = '';
+    try {
+        $phpstan->analyse($root, ['5.0.0']);
+    } catch (BuildException $e) {
+        $message = $e->getMessage();
+    }
+    $elapsed = microtime(true) - $started;
+
+    same(true, str_contains($message, 'timed out'));
+    same(true, $elapsed < 3.0);
 });

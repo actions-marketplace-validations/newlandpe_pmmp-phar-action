@@ -16,8 +16,12 @@ final class PhpStan
         private readonly string $configOverride = '',
         private readonly string $pmmpVersion = '',
         private readonly ?string $binary = null,
-        private readonly ?string $stubsDirectory = null
+        private readonly ?string $stubsDirectory = null,
+        private readonly int $timeoutSeconds = 600
     ) {
+        if ($this->timeoutSeconds < 0) {
+            throw new BuildException("Invalid PHPStan timeout: {$this->timeoutSeconds}");
+        }
     }
 
     /**
@@ -196,13 +200,95 @@ final class PhpStan
         if (!is_resource($process)) {
             throw new BuildException('Failed to start PHPStan process');
         }
-        $stdout = (string) stream_get_contents($pipes[1]);
-        $stderr = (string) stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $exit = proc_close($process);
+        $stdout = '';
+        $stderr = '';
+        stream_set_blocking($pipes[1], false);
+        stream_set_blocking($pipes[2], false);
+        $openPipes = [1 => $pipes[1], 2 => $pipes[2]];
+        $deadline = $this->timeoutSeconds > 0 ? microtime(true) + $this->timeoutSeconds : null;
+        $exit = null;
 
-        return ['stdout' => $stdout, 'stderr' => $stderr, 'exit' => $exit];
+        while ($openPipes !== [] || $exit === null) {
+            if ($openPipes !== []) {
+                $wait = 0.2;
+                if ($deadline !== null) {
+                    $remaining = $deadline - microtime(true);
+                    $wait = $remaining <= 0 ? 0.0 : min($wait, $remaining);
+                }
+                $sec = (int) floor($wait);
+                $usec = (int) (($wait - $sec) * 1_000_000);
+                $read = $openPipes;
+                $write = null;
+                $except = null;
+                if (@stream_select($read, $write, $except, $sec, $usec) > 0) {
+                    foreach ($read as $pipe) {
+                        $chunk = fread($pipe, 65536);
+                        if ($chunk !== false && $chunk !== '') {
+                            if ($pipe === $pipes[1]) {
+                                $stdout .= $chunk;
+                            } else {
+                                $stderr .= $chunk;
+                            }
+                        }
+                        if (feof($pipe)) {
+                            $key = array_search($pipe, $openPipes, true);
+                            if ($key !== false) {
+                                unset($openPipes[$key]);
+                            }
+                            fclose($pipe);
+                        }
+                    }
+                }
+            } else {
+                usleep(50_000);
+            }
+
+            if ($exit === null) {
+                $status = proc_get_status($process);
+                if (!$status['running']) {
+                    $exit = $status['exitcode'];
+                    foreach ($openPipes as $key => $pipe) {
+                        stream_set_blocking($pipe, true);
+                        $rest = (string) stream_get_contents($pipe);
+                        if ($key === 1) {
+                            $stdout .= $rest;
+                        } else {
+                            $stderr .= $rest;
+                        }
+                        fclose($pipe);
+                        unset($openPipes[$key]);
+                    }
+                    break;
+                }
+            }
+
+            if ($deadline !== null && microtime(true) >= $deadline) {
+                proc_terminate($process, 15);
+                $killAt = microtime(true) + 0.5;
+                while (microtime(true) < $killAt) {
+                    $status = proc_get_status($process);
+                    if (!$status['running']) {
+                        break;
+                    }
+                    usleep(50_000);
+                }
+                if (proc_get_status($process)['running']) {
+                    proc_terminate($process, 9);
+                }
+                foreach ($openPipes as $pipe) {
+                    fclose($pipe);
+                }
+                proc_close($process);
+                throw new BuildException("PHPStan timed out after {$this->timeoutSeconds} second(s)");
+            }
+        }
+
+        foreach ($openPipes as $pipe) {
+            fclose($pipe);
+        }
+        $closed = proc_close($process);
+
+        return ['stdout' => $stdout, 'stderr' => $stderr, 'exit' => $exit ?? $closed];
     }
 
     private function report(string $stdout, string $stderr, int $exit): void
