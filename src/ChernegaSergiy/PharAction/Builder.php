@@ -45,7 +45,7 @@ use ChernegaSergiy\PharAction\Support\Paths;
 
 final class Builder
 {
-    public const VERSION = '1.4.2';
+    public const VERSION = '1.4.3';
 
     /**
      * @param list<string|array<string, mixed>> $extraDeps
