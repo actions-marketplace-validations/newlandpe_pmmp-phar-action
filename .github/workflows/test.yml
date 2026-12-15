@@ -20,7 +20,7 @@ jobs:
           tools: composer:v2
           coverage: none
       - run: composer install --no-interaction --no-progress
-      - run: php -d phar.readonly=0 tests/run.php
+      - run: php -d phar.readonly=0 vendor/bin/phpunit
 
   action:
     runs-on: ubuntu-latest
