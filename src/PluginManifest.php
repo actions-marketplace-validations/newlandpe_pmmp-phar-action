@@ -6,13 +6,19 @@ namespace PharAction;
 
 final class PluginManifest
 {
-    /** @param list<string> $apis */
+    /**
+     * @param list<string> $apis
+     * @param list<string> $depends
+     * @param list<string> $softDepends
+     */
     private function __construct(
         public readonly string $name,
         public readonly string $version,
         public readonly string $main,
         public readonly array $apis,
-        public readonly string $sourcePrefix
+        public readonly string $sourcePrefix,
+        public readonly array $depends = [],
+        public readonly array $softDepends = []
     ) {
     }
 
@@ -42,7 +48,28 @@ final class PluginManifest
         if (count($majors) !== count(array_unique($majors))) {
             $reporter->warning("plugin.yml lists several APIs of the same major version; keep only the lowest", 'plugin.yml');
         }
-        return new self($name, (string) $data['version'], $main, $apis, trim((string) ($data['src-namespace-prefix'] ?? ''), '\\'));
+        return new self(
+            $name,
+            (string) $data['version'],
+            $main,
+            $apis,
+            trim((string) ($data['src-namespace-prefix'] ?? ''), '\\'),
+            self::stringList($data['depend'] ?? []),
+            self::stringList($data['softdepend'] ?? [])
+        );
+    }
+
+    /** @return list<string> */
+    public function allDepends(): array
+    {
+        return array_values(array_unique([...$this->depends, ...$this->softDepends]));
+    }
+
+    /** @return list<string> */
+    private static function stringList(mixed $raw): array
+    {
+        $items = array_filter(array_map(static fn (mixed $v): string => trim((string) $v), (array) $raw), static fn (string $v): bool => $v !== '');
+        return array_values(array_unique($items));
     }
 
     public function namespacePrefix(): string
