@@ -29,36 +29,51 @@ final class PmmpResolver
             return (string) realpath($override);
         }
         if ($override !== '') {
-            $tag = Semver::isVersion($override) ? ltrim($override, 'v') : $override;
-            if (preg_match('/^[A-Za-z0-9._-]+$/', $tag) !== 1 || str_contains($tag, '..')) {
-                throw new BuildException("Invalid PocketMine-MP version: $override");
-            }
-            $path = $this->download($tag);
-            if ($path === null) {
+            $tag = self::normalizeTagOverride($override);
+            $result = $this->download($tag);
+            if ($result === null) {
                 throw new BuildException("Could not download PocketMine-MP.phar for version $tag");
             }
-            $this->reporter->info("Using PocketMine-MP $tag for PHPStan");
-            return $path;
+            $this->logResolved($tag, $result['cached']);
+            return $result['path'];
         }
 
         $target = self::highestApi($apis);
-        $allowPrerelease = str_contains($target, '-');
-        $candidates = array_values(array_filter(
-            $this->tags(),
-            static fn (string $tag): bool => Semver::isVersion($tag)
-                && ($allowPrerelease || !str_contains($tag, '-'))
-                && Semver::satisfies($tag, "^$target")
-        ));
-        usort($candidates, static fn (string $a, string $b): int => Semver::compare($b, $a));
-
-        foreach (array_slice($candidates, 0, self::MAX_CANDIDATES) as $tag) {
-            $path = $this->download($tag);
-            if ($path !== null) {
-                $this->reporter->info("Using PocketMine-MP $tag for PHPStan");
-                return $path;
+        foreach ($this->candidateTags($apis) as $tag) {
+            $result = $this->download($tag);
+            if ($result !== null) {
+                $this->logResolved($tag, $result['cached']);
+                return $result['path'];
             }
         }
         throw new BuildException("Could not download PocketMine-MP.phar for API $target");
+    }
+
+    /** @param list<list<string>> $apiSets */
+    public function cacheKey(array $apiSets, string $override = ''): ?string
+    {
+        if ($apiSets === []) {
+            return null;
+        }
+        if ($override !== '' && (is_file($override) || is_dir($override))) {
+            return null;
+        }
+        if ($override !== '') {
+            return 'pmmp-phar-v1-' . self::normalizeTagOverride($override);
+        }
+
+        $tags = [];
+        foreach ($apiSets as $apis) {
+            $candidates = $this->candidateTags($apis);
+            if ($candidates !== [] && !in_array($candidates[0], $tags, true)) {
+                $tags[] = $candidates[0];
+            }
+        }
+        if ($tags === []) {
+            return null;
+        }
+        usort($tags, static fn (string $a, string $b): int => Semver::compare($a, $b));
+        return 'pmmp-phar-v1-' . implode('_', $tags);
     }
 
     public static function autoloadFile(string $pmmpPath): string
@@ -68,6 +83,39 @@ final class PmmpResolver
             throw new BuildException("PocketMine-MP autoloader not found in $pmmpPath");
         }
         return $autoload;
+    }
+
+    /**
+     * @param list<string> $apis
+     * @return list<string>
+     */
+    private function candidateTags(array $apis): array
+    {
+        $target = self::highestApi($apis);
+        $allowPrerelease = str_contains($target, '-');
+        $candidates = array_values(array_filter(
+            $this->tags(),
+            static fn (string $tag): bool => Semver::isVersion($tag)
+                && ($allowPrerelease || !str_contains($tag, '-'))
+                && Semver::satisfies($tag, "^$target")
+        ));
+        usort($candidates, static fn (string $a, string $b): int => Semver::compare($b, $a));
+        return array_slice($candidates, 0, self::MAX_CANDIDATES);
+    }
+
+    private static function normalizeTagOverride(string $override): string
+    {
+        $tag = Semver::isVersion($override) ? ltrim($override, 'v') : $override;
+        if (preg_match('/^[A-Za-z0-9._-]+$/', $tag) !== 1 || str_contains($tag, '..')) {
+            throw new BuildException("Invalid PocketMine-MP version: $override");
+        }
+        return $tag;
+    }
+
+    private function logResolved(string $tag, bool $cached): void
+    {
+        $action = $cached ? 'Using cached' : 'Downloaded';
+        $this->reporter->info("$action PocketMine-MP $tag for PHPStan");
     }
 
     /** @param list<string> $apis */
@@ -98,11 +146,15 @@ final class PmmpResolver
         return $this->tagsCache = $this->git->tags($this->git->url($parts[0], $parts[1]));
     }
 
-    private function download(string $tag): ?string
+    /** @return array{path: string, cached: bool}|null */
+    private function download(string $tag): ?array
     {
         $target = $this->cacheDirectory . "/PocketMine-MP-$tag.phar";
         if (is_file($target)) {
-            return $target;
+            if (self::isValidPhar($target)) {
+                return ['path' => $target, 'cached' => true];
+            }
+            @unlink($target);
         }
         if (!is_dir($this->cacheDirectory)) {
             mkdir($this->cacheDirectory, 0700, true);
@@ -138,11 +190,16 @@ final class PmmpResolver
         fclose($pipes[2]);
         $exit = proc_close($process);
 
-        if ($exit !== 0 || !is_file($tmp) || filesize($tmp) === 0 || !is_file("phar://$tmp/vendor/autoload.php")) {
+        if ($exit !== 0 || !self::isValidPhar($tmp)) {
             @unlink($tmp);
             return null;
         }
         rename($tmp, $target);
-        return $target;
+        return ['path' => $target, 'cached' => false];
+    }
+
+    private static function isValidPhar(string $path): bool
+    {
+        return is_file($path) && filesize($path) > 0 && @is_file("phar://$path/vendor/autoload.php");
     }
 }
