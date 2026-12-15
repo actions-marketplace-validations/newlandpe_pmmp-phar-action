@@ -49,6 +49,10 @@ inputs:
     description: 'PocketMine-MP release version or PHAR path for PHPStan (default: latest matching api)'
     required: false
     default: ''
+  pmmp-cache:
+    description: 'Cache PocketMine-MP.phar across CI runs for PHPStan'
+    required: false
+    default: 'true'
   php-extensions:
     description: 'Extra PHP extensions to install via setup-php, comma-separated'
     required: false
@@ -85,6 +89,25 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
       run: composer install --working-dir="$ACTION_PATH" --no-dev --no-interaction --no-progress
 
+    - name: Resolve PocketMine-MP cache key
+      id: pmmp-cache
+      if: inputs.phpstan != 'false' && inputs.pmmp-cache != 'false'
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_PROJECT: ${{ inputs.project }}
+        INPUT_TOKEN: ${{ inputs.token }}
+        INPUT_PMMP_VERSION: ${{ inputs.pmmp-version }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: php "$ACTION_PATH/bin/pmmp-cache-key.php"
+
+    - name: Cache PocketMine-MP PHAR
+      if: inputs.phpstan != 'false' && inputs.pmmp-cache != 'false' && steps.pmmp-cache.outputs.skip != 'true'
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/pmmp-phar-cache
+        key: ${{ steps.pmmp-cache.outputs.key }}
+
     - name: Build PHAR
       id: build
       shell: bash
@@ -100,5 +123,6 @@ runs:
         INPUT_PHPSTAN_CONFIG: ${{ inputs.phpstan-config }}
         INPUT_PHPSTAN_DEPS: ${{ inputs.phpstan-deps }}
         INPUT_PMMP_VERSION: ${{ inputs.pmmp-version }}
+        INPUT_PMMP_CACHE_DIR: ${{ inputs.pmmp-cache != 'false' && format('{0}/pmmp-phar-cache', runner.temp) || '' }}
         ACTION_PATH: ${{ github.action_path }}
       run: php -d phar.readonly=0 "$ACTION_PATH/bin/build.php"

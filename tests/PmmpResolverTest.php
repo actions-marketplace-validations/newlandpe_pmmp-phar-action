@@ -135,3 +135,48 @@ test('corrupted cached PHAR is replaced by a fresh download', function (): void 
     same("$cache/PocketMine-MP-5.24.0.phar", $resolved);
     same(true, str_contains((string) file_get_contents(PmmpResolver::autoloadFile($resolved)), 'fresh'));
 });
+
+test('pmmp-cache-key script emits cache key or skip for disabled and local builds', function (): void {
+    $runHelper = static function (string $workspace, array $extraEnv): string {
+        $outputFile = fixture([]) . '/github_output';
+        $env = array_merge(getenv(), [
+            'GITHUB_WORKSPACE' => $workspace,
+            'GITHUB_OUTPUT' => $outputFile,
+            'INPUT_PATH' => '',
+            'INPUT_PROJECT' => '',
+            'INPUT_TOKEN' => '',
+            'INPUT_PMMP_VERSION' => '',
+        ], $extraEnv);
+        $process = proc_open(
+            [PHP_BINARY, dirname(__DIR__) . '/bin/pmmp-cache-key.php'],
+            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            $workspace,
+            $env
+        );
+        stream_get_contents($pipes[1]);
+        stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        same(0, proc_close($process));
+        return (string) file_get_contents($outputFile);
+    };
+
+    $pluginRoot = fixture([
+        'plugin.yml' => "name: Demo\nversion: 1.0.0\nmain: demo\\Main\napi: 5.0.0\n",
+    ]);
+    $out1 = $runHelper($pluginRoot, ['INPUT_PMMP_VERSION' => 'v5.24.0']);
+    same("skip=false\nkey=pmmp-phar-v1-5.24.0\n", $out1);
+
+    $disabledRoot = fixture([
+        '.poggit.yml' => "projects:\n  Demo:\n    path: ''\n    lint:\n      phpstan: false\n",
+        'plugin.yml' => "name: Demo\nversion: 1.0.0\nmain: demo\\Main\napi: 5.0.0\n",
+    ]);
+    $out2 = $runHelper($disabledRoot, ['INPUT_PMMP_VERSION' => 'v5.24.0']);
+    same("skip=true\nkey=\n", $out2);
+
+    $localPhar = "$pluginRoot/local.phar";
+    PharWriter::write($localPhar, ['vendor/autoload.php' => "<?php\n"], ['name' => 'PocketMine-MP'], '<?php __HALT_COMPILER();', false);
+    $out3 = $runHelper($pluginRoot, ['INPUT_PMMP_VERSION' => $localPhar]);
+    same("skip=true\nkey=\n", $out3);
+});
