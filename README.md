@@ -63,6 +63,7 @@ jobs:
 | `phpstan-config` |                    | Path to a custom PHPStan configuration file               |
 | `phpstan-deps`   |                    | Plugin dependencies (`depend`/`softdepend`) for PHPStan   |
 | `phpstan-timeout`| `600`              | Maximum time in seconds for PHPStan analysis (`0` disables) |
+| `phpstan-fail`   | `false`            | Fail the build on PHPStan issues, independent of `strict` |
 | `pmmp-version`   | latest for `api`   | PocketMine-MP release tag or PHAR path for PHPStan        |
 | `pmmp-cache`     | `true`             | Cache `PocketMine-MP.phar` across CI runs for PHPStan     |
 | `php-extensions` |                    | Extra PHP extensions for `setup-php`, comma-separated     |
@@ -124,7 +125,7 @@ projects:
 
 ### PHPStan
 
-Static analysis runs on every project before virion and Composer shading, reporting findings as warnings (which fail the build when `strict: 'true'`).
+Static analysis runs on every project before virion and Composer shading, reporting findings as warnings (which fail the build when `strict: 'true'`), or as errors that fail the build when `phpstan-fail: 'true'` is set without enforcing `strict` on style lints.
 
 - **PocketMine-MP & extensions**: The latest `PocketMine-MP.phar` release matching the project's `api` is downloaded and cached across CI runs via `actions/cache` keyed by the resolved version (disable with `pmmp-cache: 'false'`), alongside bundled stubs for PocketMine-MP's C extensions (`pmmpthread`, `chunkutils2`, `encoding`, `leveldb`, `crypto`, `morton`, `igbinary`, `libdeflate`, `xxhash`). Override the version or path with `pmmp-version`.
 - **Virions & Composer**: Unshaded virions from `libs` and runtime packages from `composer.json` are included automatically so their types resolve during analysis.
