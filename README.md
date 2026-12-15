@@ -61,6 +61,7 @@ jobs:
 | `phpstan-config` |                    | Path to a custom PHPStan configuration file               |
 | `phpstan-deps`   |                    | Plugin dependencies (`depend`/`softdepend`) for PHPStan   |
 | `pmmp-version`   | latest for `api`   | PocketMine-MP release tag or PHAR path for PHPStan        |
+| `pmmp-cache`     | `true`             | Cache `PocketMine-MP.phar` across CI runs for PHPStan     |
 | `php-extensions` |                    | Extra PHP extensions for `setup-php`, comma-separated     |
 
 Outputs: `phar`, `phars` (one path per line), `name`, `version`.
@@ -122,7 +123,7 @@ projects:
 
 Static analysis runs on every project before virion and Composer shading, reporting findings as warnings (which fail the build when `strict: 'true'`).
 
-- **PocketMine-MP & extensions**: The latest `PocketMine-MP.phar` release matching the project's `api` is downloaded and cached automatically, alongside bundled stubs for PocketMine-MP's C extensions (`pmmpthread`, `chunkutils2`, `encoding`, `leveldb`, `crypto`, `morton`, `igbinary`, `libdeflate`, `xxhash`). Override the version or path with `pmmp-version`.
+- **PocketMine-MP & extensions**: The latest `PocketMine-MP.phar` release matching the project's `api` is downloaded and cached across CI runs via `actions/cache` keyed by the resolved version (disable with `pmmp-cache: 'false'`), alongside bundled stubs for PocketMine-MP's C extensions (`pmmpthread`, `chunkutils2`, `encoding`, `leveldb`, `crypto`, `morton`, `igbinary`, `libdeflate`, `xxhash`). Override the version or path with `pmmp-version`.
 - **Virions & Composer**: Unshaded virions from `libs` and runtime packages from `composer.json` are included automatically so their types resolve during analysis.
 - **Plugin dependencies (`depend` / `softdepend`)**: Sibling plugins declared in the same `.poggit.yml` are included automatically when named in `depend` or `softdepend`. External plugins can be supplied via `phpstan-deps` (one per line: local `.phar` files, plugin directories, directories of `.phar` files, direct `.phar` URLs, or GitHub `owner/repo[/project][@ref]`) or per project in `.poggit.yml` under `lint.phpstanDeps` (string or `{ src, version, branch, ref }` entries).
 - **Configuration**: If the project contains `phpstan.neon` or `phpstan.neon.dist` (or `phpstan-config` is set), its rules, `level`, and `ignoreErrors` are used; otherwise `phpstan-level` (default `5`) applies to `src/`.
