@@ -355,4 +355,59 @@ final class PhpStanTest extends TestCase
             'COMPOSER_AUTH' => false,
         ], $seen);
     }
+
+    public function testExtractsPocketMinePharToDiskForBootstrap(): void
+    {
+        $pmmp = $this->fixture() . '/PocketMine-MP.phar';
+        $this->mockPocketMinePhar($pmmp);
+
+        $captureFile = $this->fixture() . '/configs.json';
+        $fakePhpStan = $this->fixture([
+            'fake-phpstan.php' => sprintf(
+                <<<'PHP'
+                <?php
+                $index = array_search('-c', $argv, true);
+                $config = $index !== false ? (string) file_get_contents($argv[$index + 1]) : '';
+                $configs = is_file(%1$s) ? json_decode((string) file_get_contents(%1$s), true) : [];
+                $configs[] = $config;
+                file_put_contents(%1$s, json_encode($configs));
+                echo json_encode(['totals' => ['file_errors' => 0], 'files' => []]);
+                PHP,
+                var_export($captureFile, true)
+            ),
+        ]) . '/fake-phpstan.php';
+
+        $root = $this->fixture([
+            'src/demo/Main.php' => "<?php\nnamespace demo;\nclass Main {}\n",
+        ]);
+        $work = $this->fixture();
+
+        $reporter = new Reporter();
+        $phpstan = new PhpStan(
+            new PmmpResolver(new Git(), $reporter, $this->fixture()),
+            $reporter,
+            $root,
+            $work,
+            '5',
+            '',
+            $pmmp,
+            $fakePhpStan
+        );
+
+        ob_start();
+        try {
+            $phpstan->analyse($root, ['5.0.0']);
+            $phpstan->analyse($root, ['5.0.0']);
+        } finally {
+            ob_end_clean();
+        }
+
+        $configs = json_decode((string) file_get_contents($captureFile), true);
+        self::assertIsArray($configs);
+        self::assertCount(2, $configs);
+        self::assertStringNotContainsString('phar://', $configs[0]);
+        self::assertSame(1, preg_match("~'([^']+/pmmp-[0-9a-f]{12}/vendor/autoload\\.php)'~", $configs[0], $match));
+        self::assertFileExists($match[1]);
+        self::assertStringContainsString($match[1], $configs[1]);
+    }
 }

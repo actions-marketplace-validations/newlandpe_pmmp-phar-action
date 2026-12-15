@@ -33,6 +33,9 @@ use ChernegaSergiy\PharAction\Support\Paths;
 /** Runs PHPStan against a project with PocketMine-MP, virions and Composer dependencies. */
 final class PhpStan
 {
+    /** @var array<string, string> */
+    private array $extractedPmmp = [];
+
     public function __construct(
         private readonly PmmpResolver $pmmp,
         private readonly Reporter $reporter,
@@ -69,7 +72,7 @@ final class PhpStan
             return 0;
         }
 
-        $pmmpAutoload = PmmpResolver::autoloadFile($this->pmmp->resolve($apis, $this->pmmpVersion));
+        $pmmpAutoload = $this->pmmpAutoload($this->pmmp->resolve($apis, $this->pmmpVersion));
         $stage = $this->workDirectory . '/phpstan-' . bin2hex(random_bytes(6));
         mkdir($stage, 0700, true);
 
@@ -378,6 +381,35 @@ final class PhpStan
     private static function neonString(string $value): string
     {
         return "'" . str_replace("'", "''", $value) . "'";
+    }
+
+    private function pmmpAutoload(string $pmmpPath): string
+    {
+        if (is_dir($pmmpPath)) {
+            return PmmpResolver::autoloadFile($pmmpPath);
+        }
+        $key = realpath($pmmpPath) ?: $pmmpPath;
+        if (isset($this->extractedPmmp[$key])) {
+            return $this->extractedPmmp[$key];
+        }
+
+        // PHPStan parallel workers can misread phar:// streams on large PHARs, so extract once to disk.
+        $target = $this->workDirectory . '/pmmp-' . substr(sha1($key), 0, 12);
+        $autoload = "$target/vendor/autoload.php";
+        if (!is_file($autoload)) {
+            if (!is_dir($target)) {
+                mkdir($target, 0700, true);
+            }
+            try {
+                (new \Phar($pmmpPath))->extractTo($target, null, true);
+            } catch (\PharException|\UnexpectedValueException $e) {
+                throw new BuildException("Failed to extract PocketMine-MP PHAR '$pmmpPath': {$e->getMessage()}");
+            }
+            if (!is_file($autoload)) {
+                throw new BuildException("Extracted PocketMine-MP PHAR has no vendor/autoload.php: $pmmpPath");
+            }
+        }
+        return $this->extractedPmmp[$key] = $autoload;
     }
 
     /** @return array<string, string> */
