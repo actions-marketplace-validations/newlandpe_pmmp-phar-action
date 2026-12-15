@@ -1,5 +1,7 @@
 # PocketMine-MP PHAR Build
 
+[![Test](https://github.com/newlandpe/pmmp-phar-action/actions/workflows/test.yml/badge.svg)](https://github.com/newlandpe/pmmp-phar-action/actions/workflows/test.yml)
+
 A GitHub Action that builds PocketMine-MP plugin and virion PHARs the way Poggit CI did, using the `.poggit.yml` you already have.
 
 ## Usage
