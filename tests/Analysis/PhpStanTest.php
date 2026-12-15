@@ -356,7 +356,7 @@ final class PhpStanTest extends TestCase
         ], $seen);
     }
 
-    public function testExtractsPocketMinePharToDiskForBootstrap(): void
+    public function testExtractsPocketMinePharAndScansDirectoriesWithoutBootstrapAutoloaders(): void
     {
         $pmmp = $this->fixture() . '/PocketMine-MP.phar';
         $this->mockPocketMinePhar($pmmp);
@@ -379,6 +379,7 @@ final class PhpStanTest extends TestCase
 
         $root = $this->fixture([
             'src/demo/Main.php' => "<?php\nnamespace demo;\nclass Main {}\n",
+            'vendor/autoload.php' => "<?php\n",
         ]);
         $work = $this->fixture();
 
@@ -396,8 +397,8 @@ final class PhpStanTest extends TestCase
 
         ob_start();
         try {
-            $phpstan->analyse($root, ['5.0.0']);
-            $phpstan->analyse($root, ['5.0.0']);
+            $phpstan->analyse($root, ['5.0.0'], [], "$root/vendor/autoload.php");
+            $phpstan->analyse($root, ['5.0.0'], [], "$root/vendor/autoload.php");
         } finally {
             ob_end_clean();
         }
@@ -406,8 +407,62 @@ final class PhpStanTest extends TestCase
         self::assertIsArray($configs);
         self::assertCount(2, $configs);
         self::assertStringNotContainsString('phar://', $configs[0]);
-        self::assertSame(1, preg_match("~'([^']+/pmmp-[0-9a-f]{12}/vendor/autoload\\.php)'~", $configs[0], $match));
-        self::assertFileExists($match[1]);
+        self::assertStringNotContainsString('bootstrapFiles:', $configs[0]);
+        self::assertStringContainsString('scanDirectories:', $configs[0]);
+        self::assertSame(1, preg_match("~'([^']+/pmmp-[0-9a-f]{12}/src)'~", $configs[0], $match));
+        self::assertDirectoryExists($match[1]);
+        self::assertStringContainsString("$root/vendor", $configs[0]);
         self::assertStringContainsString($match[1], $configs[1]);
+    }
+
+    public function testIncompatibleReturnTypeWithPluginComposerAutoloadDoesNotCrashPhpStan(): void
+    {
+        $pmmp = $this->fixture() . '/PocketMine-MP.phar';
+        PharWriter::write($pmmp, [
+            'vendor/autoload.php' => "<?php\n",
+            'src/plugin/Logger.php' => "<?php\nnamespace pocketmine\\plugin;\nclass Logger {}\n",
+            'src/network/Handler.php' => "<?php\nnamespace pocketmine\\network;\nuse pocketmine\\plugin\\Logger;\nclass Handler { public function parse(): Logger { return new Logger(); } }\n",
+        ], ['name' => 'PocketMine-MP'], '<?php __HALT_COMPILER();', false);
+
+        $root = $this->fixture([
+            'src/demo/BadHandler.php' => <<<'PHP'
+                <?php
+                declare(strict_types=1);
+                namespace demo;
+                use pocketmine\network\Handler;
+                use pocketmine\network\MissingType;
+                class BadHandler extends Handler {
+                    public function parse(): MissingType {
+                        return new MissingType();
+                    }
+                }
+                PHP,
+            'vendor/autoload.php' => <<<'PHP'
+                <?php
+                spl_autoload_register(static function (string $class): void {
+                    if (str_starts_with($class, 'demo\\')) {
+                        require __DIR__ . '/../src/' . str_replace('\\', '/', $class) . '.php';
+                    }
+                });
+                PHP,
+        ]);
+
+        $reporter = new Reporter();
+        $phpstan = new PhpStan(new PmmpResolver(new Git(), $reporter, $this->fixture()), $reporter, $root, $this->fixture(), '5', '', $pmmp);
+
+        ob_start();
+        try {
+            $count = $phpstan->analyse($root, ['5.0.0'], [], "$root/vendor/autoload.php");
+        } finally {
+            ob_end_clean();
+        }
+
+        self::assertGreaterThan(0, $count);
+        $findings = $reporter->findings('phpstan');
+        self::assertNotEmpty($findings);
+        foreach ($findings as $finding) {
+            self::assertStringNotContainsString('Child process error', $finding['message']);
+            self::assertSame('src/demo/BadHandler.php', $finding['file']);
+        }
     }
 }

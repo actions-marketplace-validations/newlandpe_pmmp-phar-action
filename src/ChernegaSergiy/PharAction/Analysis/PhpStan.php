@@ -72,12 +72,12 @@ final class PhpStan
             return 0;
         }
 
-        $pmmpAutoload = $this->pmmpAutoload($this->pmmp->resolve($apis, $this->pmmpVersion));
+        $pmmpDirs = $this->pmmpScanDirectories($this->pmmp->resolve($apis, $this->pmmpVersion));
         $stage = $this->workDirectory . '/phpstan-' . bin2hex(random_bytes(6));
         mkdir($stage, 0700, true);
 
         $this->writeDefaults($stage, $srcDirectory, $userConfig);
-        $this->writeConfig($stage, $userConfig, $pmmpAutoload, $vendorAutoload, $scanDirectories, $extraBootstrapFiles);
+        $this->writeConfig($stage, $userConfig, $pmmpDirs, $vendorAutoload, $scanDirectories, $extraBootstrapFiles);
 
         $output = $this->run($projectDirectory, "$stage/phpstan.neon");
         return $this->report($output['stdout'], $output['stderr'], $output['exit']);
@@ -126,13 +126,14 @@ final class PhpStan
     }
 
     /**
+     * @param list<string> $pmmpDirs
      * @param list<string> $scanDirectories
      * @param list<string> $extraBootstrapFiles
      */
     private function writeConfig(
         string $stage,
         ?string $userConfig,
-        string $pmmpAutoload,
+        array $pmmpDirs,
         ?string $vendorAutoload,
         array $scanDirectories,
         array $extraBootstrapFiles = []
@@ -148,22 +149,32 @@ final class PhpStan
         $lines[] = 'parameters:';
         $lines[] = "\ttmpDir: " . self::neonString("$stage/cache");
 
-        $bootstrap = [$pmmpAutoload];
+        // Scan PocketMine-MP and Composer vendor/ statically instead of running vendor/autoload.php,
+        // which would otherwise execute plugin classes at runtime when checking child signatures.
+        $scans = [...$pmmpDirs, ...$scanDirectories];
         if ($vendorAutoload !== null && is_file($vendorAutoload)) {
-            $bootstrap[] = $vendorAutoload;
+            $scans[] = dirname($vendorAutoload);
         }
+        $bootstrap = [];
         foreach ($extraBootstrapFiles as $file) {
-            if (is_file($file)) {
+            if (!is_file($file)) {
+                continue;
+            }
+            if (str_ends_with(str_replace('\\', '/', $file), '/vendor/autoload.php')) {
+                $scans[] = dirname($file);
+            } else {
                 $bootstrap[] = $file;
             }
         }
         $bootstrap = array_values(array_unique($bootstrap));
-        $lines[] = "\tbootstrapFiles:";
-        foreach ($bootstrap as $file) {
-            $lines[] = "\t\t- " . self::neonString($file);
+        if ($bootstrap !== []) {
+            $lines[] = "\tbootstrapFiles:";
+            foreach ($bootstrap as $file) {
+                $lines[] = "\t\t- " . self::neonString($file);
+            }
         }
 
-        $scans = array_values(array_unique(array_filter($scanDirectories, 'is_dir')));
+        $scans = array_values(array_unique(array_filter($scans, 'is_dir')));
         if ($scans !== []) {
             $lines[] = "\tscanDirectories:";
             foreach ($scans as $directory) {
@@ -383,33 +394,38 @@ final class PhpStan
         return "'" . str_replace("'", "''", $value) . "'";
     }
 
-    private function pmmpAutoload(string $pmmpPath): string
+    /** @return list<string> */
+    private function pmmpScanDirectories(string $pmmpPath): array
     {
         if (is_dir($pmmpPath)) {
-            return PmmpResolver::autoloadFile($pmmpPath);
-        }
-        $key = realpath($pmmpPath) ?: $pmmpPath;
-        if (isset($this->extractedPmmp[$key])) {
-            return $this->extractedPmmp[$key];
+            $dir = $pmmpPath;
+        } else {
+            $key = realpath($pmmpPath) ?: $pmmpPath;
+            if (!isset($this->extractedPmmp[$key])) {
+                $target = $this->workDirectory . '/pmmp-' . substr(sha1($key), 0, 12);
+                if (!is_file("$target/vendor/autoload.php")) {
+                    if (!is_dir($target)) {
+                        mkdir($target, 0700, true);
+                    }
+                    try {
+                        (new \Phar($pmmpPath))->extractTo($target, null, true);
+                    } catch (\PharException|\UnexpectedValueException $e) {
+                        throw new BuildException("Failed to extract PocketMine-MP PHAR '$pmmpPath': {$e->getMessage()}");
+                    }
+                    if (!is_file("$target/vendor/autoload.php")) {
+                        throw new BuildException("Extracted PocketMine-MP PHAR has no vendor/autoload.php: $pmmpPath");
+                    }
+                }
+                $this->extractedPmmp[$key] = $target;
+            }
+            $dir = $this->extractedPmmp[$key];
         }
 
-        // PHPStan parallel workers can misread phar:// streams on large PHARs, so extract once to disk.
-        $target = $this->workDirectory . '/pmmp-' . substr(sha1($key), 0, 12);
-        $autoload = "$target/vendor/autoload.php";
-        if (!is_file($autoload)) {
-            if (!is_dir($target)) {
-                mkdir($target, 0700, true);
-            }
-            try {
-                (new \Phar($pmmpPath))->extractTo($target, null, true);
-            } catch (\PharException|\UnexpectedValueException $e) {
-                throw new BuildException("Failed to extract PocketMine-MP PHAR '$pmmpPath': {$e->getMessage()}");
-            }
-            if (!is_file($autoload)) {
-                throw new BuildException("Extracted PocketMine-MP PHAR has no vendor/autoload.php: $pmmpPath");
-            }
-        }
-        return $this->extractedPmmp[$key] = $autoload;
+        $subdirectories = array_values(array_filter(
+            ["$dir/src", "$dir/vendor", "$dir/generated"],
+            'is_dir'
+        ));
+        return $subdirectories !== [] ? $subdirectories : [$dir];
     }
 
     /** @return array<string, string> */
