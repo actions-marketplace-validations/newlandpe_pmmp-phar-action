@@ -29,6 +29,26 @@ inputs:
     description: 'Fail the build when there are lint warnings'
     required: false
     default: 'false'
+  phpstan:
+    description: 'Run PHPStan static analysis on each project'
+    required: false
+    default: 'true'
+  phpstan-level:
+    description: 'Default PHPStan rule level when the project has no phpstan.neon'
+    required: false
+    default: '5'
+  phpstan-config:
+    description: 'Path to a custom PHPStan configuration file'
+    required: false
+    default: ''
+  pmmp-version:
+    description: 'PocketMine-MP release version or PHAR path for PHPStan (default: latest matching api)'
+    required: false
+    default: ''
+  php-extensions:
+    description: 'Extra PHP extensions to install via setup-php, comma-separated'
+    required: false
+    default: ''
 
 outputs:
   phar:
@@ -51,7 +71,7 @@ runs:
       uses: shivammathur/setup-php@v2
       with:
         php-version: ${{ inputs.php-version }}
-        extensions: yaml, zlib
+        extensions: yaml, zlib${{ inputs.php-extensions != '' && format(', {0}', inputs.php-extensions) || '' }}
         tools: composer:v2
         coverage: none
 
@@ -71,5 +91,9 @@ runs:
         INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
         INPUT_TOKEN: ${{ inputs.token }}
         INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_PHPSTAN: ${{ inputs.phpstan }}
+        INPUT_PHPSTAN_LEVEL: ${{ inputs.phpstan-level }}
+        INPUT_PHPSTAN_CONFIG: ${{ inputs.phpstan-config }}
+        INPUT_PMMP_VERSION: ${{ inputs.pmmp-version }}
         ACTION_PATH: ${{ github.action_path }}
       run: php -d phar.readonly=0 "$ACTION_PATH/bin/build.php"

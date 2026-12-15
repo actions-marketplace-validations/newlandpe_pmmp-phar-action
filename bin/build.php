@@ -6,6 +6,8 @@ use PharAction\BuildException;
 use PharAction\Builder;
 use PharAction\Git;
 use PharAction\Paths;
+use PharAction\PhpStan;
+use PharAction\PmmpResolver;
 use PharAction\ProjectConfig;
 use PharAction\Reporter;
 use PharAction\Yaml;
@@ -40,16 +42,31 @@ try {
     if (!str_starts_with($output, '/')) {
         $output = "$root/$output";
     }
+    $git = new Git('https://github.com/', $input('TOKEN'));
+    $phpstan = null;
+    if ($input('PHPSTAN', 'true') !== 'false') {
+        $pmmp = new PmmpResolver($git, $reporter, $input('PMMP_CACHE_DIR') ?: "$work/pmmp-cache", $input('TOKEN'));
+        $phpstan = new PhpStan(
+            $pmmp,
+            $reporter,
+            $root,
+            $work,
+            $input('PHPSTAN_LEVEL', '5'),
+            $input('PHPSTAN_CONFIG'),
+            $input('PMMP_VERSION')
+        );
+    }
     [$owner, $repo] = array_pad(explode('/', (string) getenv('GITHUB_REPOSITORY'), 2), 2, '');
     $builder = new Builder(
         $root,
         rtrim($output, '/'),
         $work,
         $reporter,
-        new Git('https://github.com/', $input('TOKEN')),
+        $git,
         (string) getenv('GITHUB_SHA'),
         $owner,
-        $repo
+        $repo,
+        $phpstan
     );
 
     $built = [];

@@ -16,7 +16,8 @@ final class Builder
         private readonly Git $git,
         private readonly string $commit = '',
         private readonly string $owner = '',
-        private readonly string $repo = ''
+        private readonly string $repo = '',
+        private readonly ?PhpStan $phpstan = null
     ) {
     }
 
@@ -50,8 +51,16 @@ final class Builder
             $this->repo
         );
         $shader = $this->vendorShader($project, $manifest->namespacePrefix());
-        $vendor = (new ComposerVendor($this->reporter, $this->workDirectory))
-            ->install($directory, $manifest->namespacePrefix(), $shader);
+        $composer = new ComposerVendor($this->reporter, $this->workDirectory);
+        $stage = $composer->prepare($directory, $manifest->namespacePrefix());
+        $this->analyse(
+            $project,
+            $directory,
+            $manifest->apis,
+            $injector->sourceDirectories(),
+            $stage !== null ? "$stage/vendor/autoload.php" : null
+        );
+        $vendor = $stage === null ? [] : $composer->finalize($stage, $shader);
         if ($shader !== null) {
             foreach ($files as $name => $contents) {
                 if (str_ends_with($name, '.php')) {
@@ -113,6 +122,7 @@ final class Builder
             $this->owner,
             $this->repo
         );
+        $this->analyse($project, $directory, $virion->apis ?? [], $injector->sourceDirectories(), null);
         return $this->write($project, $virion->name, $virion->version, $files, $injector, '<?php __HALT_COMPILER();', [
             'antigen' => $virion->antigen,
         ]);
@@ -140,6 +150,38 @@ final class Builder
     {
         $resolver = new VirionResolver($this->git, $this->reporter, $this->workDirectory);
         return new LibraryInjector($resolver, $this->reporter, $this->commit);
+    }
+
+    private function shouldRunPhpStan(ProjectConfig $project): bool
+    {
+        if ($this->phpstan === null) {
+            return false;
+        }
+        $lint = $project->options['lint'] ?? true;
+        if ($lint === false) {
+            return false;
+        }
+        return !is_array($lint) || ($lint['phpstan'] ?? true) !== false;
+    }
+
+    /**
+     * @param list<string> $apis
+     * @param list<string> $virionDirs
+     */
+    private function analyse(
+        ProjectConfig $project,
+        string $directory,
+        array $apis,
+        array $virionDirs,
+        ?string $vendorAutoload
+    ): void {
+        if (!$this->shouldRunPhpStan($project)) {
+            return;
+        }
+        if ($vendorAutoload === null && is_file("$directory/vendor/autoload.php")) {
+            $vendorAutoload = "$directory/vendor/autoload.php";
+        }
+        $this->phpstan->analyse($directory, $apis, $virionDirs, $vendorAutoload);
     }
 
     /**
