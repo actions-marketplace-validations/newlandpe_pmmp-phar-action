@@ -1,6 +1,7 @@
 # PocketMine-MP PHAR Build
 
 [![Test](https://github.com/newlandpe/pmmp-phar-action/actions/workflows/test.yml/badge.svg)](https://github.com/newlandpe/pmmp-phar-action/actions/workflows/test.yml)
+[![Test Coverage](https://img.shields.io/codecov/c/github/newlandpe/pmmp-phar-action?label=Test%20Coverage&logo=codecov)](https://app.codecov.io/gh/newlandpe/pmmp-phar-action)
 
 A GitHub Action that builds PocketMine-MP plugin and virion PHARs the way Poggit CI did, using the `.poggit.yml` you already have.
 
@@ -91,7 +92,7 @@ Poggit kept a database of virion builds. This action reads the virion's git repo
 1. Tags satisfying `version` are tried, newest first. The `virion.yml` at that tag must also satisfy `version` and the plugin's `api`.
 2. If none does, the default branch is used and a warning names the commit.
 
-For reproducible builds, pin a tag, branch or full commit SHA with `ref:`. `branch:` also works. Virions declaring their own `libs` are handled recursively.
+To pin a virion to an exact revision, specify a tag, branch or full commit SHA with `ref:`. `branch:` also works. Virions declaring their own `libs` are handled recursively.
 
 ### Composer
 
@@ -131,7 +132,7 @@ Static analysis runs on every project before virion and Composer shading, report
 - **PocketMine-MP & extensions**: The latest `PocketMine-MP.phar` release matching the project's `api` is downloaded and cached across CI runs via `actions/cache` keyed by the resolved version (disable with `pmmp-cache: 'false'`), alongside bundled stubs for PocketMine-MP's C extensions (`pmmpthread`, `chunkutils2`, `encoding`, `leveldb`, `crypto`, `morton`, `igbinary`, `libdeflate`, `xxhash`). Override the version or path with `pmmp-version`.
 - **Virions & Composer**: Unshaded virions from `libs` and runtime packages from `composer.json` are included automatically so their types resolve during analysis.
 - **Plugin dependencies (`depend` / `softdepend`)**: Sibling plugins declared in the same `.poggit.yml` are included automatically when named in `depend` or `softdepend`. External plugins can be supplied via `phpstan-deps` (one per line: local `.phar` files, plugin directories, directories of `.phar` files, direct `.phar` URLs, or GitHub `owner/repo[/project][@ref]`) or per project in `.poggit.yml` under `lint.phpstanDeps` (string or `{ src, version, branch, ref }` entries).
-- **Configuration**: If the project contains `phpstan.neon` or `phpstan.neon.dist` (or `phpstan-config` is set), its rules, `level`, and `ignoreErrors` are used; otherwise `phpstan-level` (default `5`) applies to `src/`.
+- **Configuration**: If the project contains `phpstan.neon`, `phpstan.neon.dist` or `phpstan.dist.neon` (or `phpstan-config` is set), its rules, `level`, and `ignoreErrors` are used; otherwise `phpstan-level` (default `5`) applies to `src/`.
 - **Timeout**: Analysis is limited to `600` seconds by default (`phpstan-timeout`, set `0` to disable).
 - **Disabling**: Set `phpstan: 'false'` in the workflow, or disable per project in `.poggit.yml` with `lint: { phpstan: false }` (or `lint: false`).
 
@@ -149,7 +150,7 @@ By default (`summary: 'true'`), each run writes a Markdown summary to the GitHub
 
 ```sh
 composer install
-php -d phar.readonly=0 tests/run.php
+php -d phar.readonly=0 vendor/bin/phpunit
 ```
 
 Requires PHP 8.1+ with `yaml` and `zlib`, plus `git` and Composer.

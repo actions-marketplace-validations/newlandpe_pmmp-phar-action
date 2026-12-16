@@ -1,36 +1,99 @@
-name: Test
+name: PHP Unit Tests
 
 on:
   push:
-    branches: [main]
+    branches: [ "main", "epic/**", "feature/**", "fix/**", "refactor/**" ]
   pull_request:
+    branches: [ "main", "epic/**" ]
 
 permissions:
   contents: read
 
 jobs:
-  unit:
+  tests:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.1', '8.2', '8.3', '8.4']
     steps:
       - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: ${{ matrix.php-version }}
           extensions: yaml, zlib
           tools: composer:v2
-          coverage: none
-      - run: composer install --no-interaction --no-progress
-      - run: php -d phar.readonly=0 tests/run.php
+          coverage: ${{ matrix.php-version == '8.2' && 'xdebug' || 'none' }}
+
+      - name: Validate composer.json and composer.lock
+        run: composer validate --strict
+
+      - name: Cache Composer packages
+        uses: actions/cache@v6
+        with:
+          path: vendor
+          key: ${{ runner.os }}-php-${{ matrix.php-version }}-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-${{ matrix.php-version }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Run PHPUnit with coverage
+        if: matrix.php-version == '8.2'
+        run: php -d phar.readonly=0 vendor/bin/phpunit --coverage-clover clover.xml --display-warnings
+        env:
+          XDEBUG_MODE: coverage
+
+      - name: Run PHPUnit
+        if: matrix.php-version != '8.2'
+        run: php -d phar.readonly=0 vendor/bin/phpunit --display-warnings
+
+      - name: Upload coverage artifact
+        if: matrix.php-version == '8.2'
+        uses: actions/upload-artifact@v7
+        with:
+          name: clover-report
+          path: clover.xml
+
+  coverage:
+    needs: tests
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download coverage artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: clover-report
+
+      - name: Upload coverage to Codecov
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        if: ${{ env.CODECOV_TOKEN != '' }}
+        continue-on-error: true
+        uses: codecov/codecov-action@v7
+        with:
+          files: clover.xml
+          token: ${{ env.CODECOV_TOKEN }}
+          fail_ci_if_error: false
 
   action:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: ./
+
+      - name: Build fixture plugin PHAR
+        uses: ./
         id: build
         with:
           path: tests/fixtures/plugin
           strict: 'true'
-      - run: test -f "$PHAR"
+
+      - name: Verify built PHAR exists
+        run: test -f "$PHAR"
         env:
           PHAR: ${{ steps.build.outputs.phar }}
