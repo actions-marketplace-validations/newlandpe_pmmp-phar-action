@@ -17,7 +17,7 @@ jobs:
       matrix:
         php-version: ['8.1', '8.2', '8.3', '8.4']
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Download coverage artifact
         uses: actions/download-artifact@v8
@@ -84,7 +84,7 @@ jobs:
   action:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Build fixture plugin PHAR
         uses: ./
