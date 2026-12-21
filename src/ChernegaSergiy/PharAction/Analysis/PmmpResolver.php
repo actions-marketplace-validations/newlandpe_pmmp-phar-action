@@ -34,7 +34,19 @@ use ChernegaSergiy\PharAction\Support\Semver;
 /** Resolves and caches a PocketMine-MP PHAR matching the project's declared API. */
 final class PmmpResolver
 {
+    public const DEFAULT_REPOSITORY = 'pmmp/PocketMine-MP';
+
+    private const REPOSITORY_ALIASES = [
+        'pmmp' => 'pmmp/PocketMine-MP',
+        'pocketmine' => 'pmmp/PocketMine-MP',
+        'pocketmine-mp' => 'pmmp/PocketMine-MP',
+        'axolotl' => 'axolotl-pm/PocketMine-MP',
+        'axolotl-pm' => 'axolotl-pm/PocketMine-MP',
+    ];
+
     private const MAX_CANDIDATES = 5;
+
+    private readonly string $repository;
 
     /** @var list<string>|null */
     private ?array $tagsCache = null;
@@ -46,9 +58,26 @@ final class PmmpResolver
         private readonly Reporter $reporter,
         private readonly string $cacheDirectory,
         private readonly string $token = '',
-        private readonly string $repository = 'pmmp/PocketMine-MP',
+        string $repository = self::DEFAULT_REPOSITORY,
         private readonly string $downloadBaseUrl = 'https://github.com/'
     ) {
+        $this->repository = self::normalizeRepository($repository);
+    }
+
+    public static function normalizeRepository(string $repository): string
+    {
+        $trimmed = trim(trim($repository), '/');
+        if ($trimmed === '') {
+            return self::DEFAULT_REPOSITORY;
+        }
+        $lower = strtolower($trimmed);
+        if (isset(self::REPOSITORY_ALIASES[$lower])) {
+            return self::REPOSITORY_ALIASES[$lower];
+        }
+        if (preg_match('/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/', $trimmed) !== 1 || str_contains($trimmed, '..')) {
+            throw new BuildException("Invalid PocketMine-MP repository: $repository");
+        }
+        return $trimmed;
     }
 
     /** @param list<string> $apis */
@@ -63,7 +92,8 @@ final class PmmpResolver
             $tag = self::normalizeTagOverride($override);
             $result = $this->download($tag);
             if ($result === null) {
-                throw new BuildException("Could not download PocketMine-MP.phar for version $tag");
+                $source = $this->isDefaultRepository() ? 'PocketMine-MP.phar' : "{$this->repository} PocketMine-MP.phar";
+                throw new BuildException("Could not download $source for version $tag");
             }
             $this->logResolved($tag, $result['cached']);
             return $result['path'];
@@ -77,7 +107,8 @@ final class PmmpResolver
                 return $result['path'];
             }
         }
-        throw new BuildException("Could not download PocketMine-MP.phar for API $target");
+        $source = $this->isDefaultRepository() ? 'PocketMine-MP.phar' : "{$this->repository} PocketMine-MP.phar";
+        throw new BuildException("Could not download $source for API $target");
     }
 
     /** @param list<list<string>> $apiSets */
@@ -90,7 +121,7 @@ final class PmmpResolver
             return null;
         }
         if ($override !== '') {
-            return 'pmmp-phar-v1-' . self::normalizeTagOverride($override);
+            return $this->cachePrefix() . self::normalizeTagOverride($override);
         }
 
         $tags = [];
@@ -104,7 +135,7 @@ final class PmmpResolver
             return null;
         }
         usort($tags, static fn (string $a, string $b): int => Semver::compare($a, $b));
-        return 'pmmp-phar-v1-' . implode('_', $tags);
+        return $this->cachePrefix() . implode('_', $tags);
     }
 
     public function lastLabel(): ?string
@@ -148,11 +179,27 @@ final class PmmpResolver
         return $tag;
     }
 
+    private function isDefaultRepository(): bool
+    {
+        return strcasecmp($this->repository, self::DEFAULT_REPOSITORY) === 0;
+    }
+
+    private function repositorySlug(): string
+    {
+        return strtolower(str_replace('/', '-', $this->repository));
+    }
+
+    private function cachePrefix(): string
+    {
+        return $this->isDefaultRepository() ? 'pmmp-phar-v1-' : 'pmmp-phar-v1-' . $this->repositorySlug() . '-';
+    }
+
     private function logResolved(string $tag, bool $cached): void
     {
-        $this->lastLabel = $tag . ($cached ? ' (cached)' : ' (downloaded)');
+        $source = $this->isDefaultRepository() ? 'PocketMine-MP' : $this->repository;
+        $this->lastLabel = ($this->isDefaultRepository() ? $tag : "{$this->repository}@$tag") . ($cached ? ' (cached)' : ' (downloaded)');
         $action = $cached ? 'Using cached' : 'Downloaded';
-        $this->reporter->info("$action PocketMine-MP $tag for PHPStan");
+        $this->reporter->info("$action $source $tag for PHPStan");
     }
 
     /** @param list<string> $apis */
@@ -186,7 +233,8 @@ final class PmmpResolver
     /** @return array{path: string, cached: bool}|null */
     private function download(string $tag): ?array
     {
-        $target = $this->cacheDirectory . "/PocketMine-MP-$tag.phar";
+        $filename = $this->isDefaultRepository() ? "PocketMine-MP-$tag.phar" : $this->repositorySlug() . "-$tag.phar";
+        $target = $this->cacheDirectory . "/$filename";
         if (is_file($target)) {
             if (self::isValidPhar($target)) {
                 return ['path' => $target, 'cached' => true];
