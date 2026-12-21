@@ -87,7 +87,8 @@ try {
         new Git('https://github.com/', $input('TOKEN')),
         new Reporter(),
         sys_get_temp_dir(),
-        $input('TOKEN')
+        $input('TOKEN'),
+        $input('PMMP_REPO', PmmpResolver::DEFAULT_REPOSITORY)
     );
     $key = $resolver->cacheKey($apiSets, $input('PMMP_VERSION'));
     if ($key === null) {
