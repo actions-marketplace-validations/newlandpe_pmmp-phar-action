@@ -83,7 +83,13 @@ try {
         if (!ctype_digit($timeoutRaw)) {
             throw new BuildException("Invalid phpstan-timeout: $timeoutRaw");
         }
-        $pmmp = new PmmpResolver($git, $reporter, $input('PMMP_CACHE_DIR') ?: "$work/pmmp-cache", $token);
+        $pmmp = new PmmpResolver(
+            $git,
+            $reporter,
+            $input('PMMP_CACHE_DIR') ?: "$work/pmmp-cache",
+            $token,
+            $input('PMMP_REPO', PmmpResolver::DEFAULT_REPOSITORY)
+        );
         $phpstan = new PhpStan(
             $pmmp,
             $reporter,
