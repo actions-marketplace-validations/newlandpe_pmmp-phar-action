@@ -40,6 +40,11 @@ use ChernegaSergiy\PharAction\Support\Paths;
  */
 final class ComposerVendor
 {
+    private const SERVER_PACKAGES = [
+        'pocketmine/pocketmine-mp',
+        'axolotl-pm/pocketmine-mp',
+    ];
+
     public function __construct(private readonly Reporter $reporter, private readonly string $workDirectory)
     {
     }
@@ -70,7 +75,12 @@ final class ComposerVendor
         $this->copy($project, $stage);
 
         if (!is_file("$project/composer.lock")) {
-            unset($manifest->{'require-dev'}, $manifest->require->{'pocketmine/pocketmine-mp'});
+            unset($manifest->{'require-dev'});
+            if (isset($manifest->require) && $manifest->require instanceof \stdClass) {
+                foreach (self::SERVER_PACKAGES as $serverPackage) {
+                    unset($manifest->require->{$serverPackage});
+                }
+            }
             foreach ($manifest->repositories ?? [] as $repository) {
                 // Relative path repositories would break in the copy.
                 if (($repository->type ?? '') === 'path' && !str_starts_with($repository->url, '/')) {
@@ -91,8 +101,10 @@ final class ComposerVendor
             '--no-scripts', '--no-plugins', '--prefer-dist', '--optimize-autoloader',
             '--ignore-platform-req=ext-*', '--ignore-platform-req=lib-*',
         ]);
-        if (is_dir("$stage/vendor/pocketmine/pocketmine-mp")) {
-            throw new BuildException('A runtime dependency pulls in pocketmine/pocketmine-mp; move it to require-dev');
+        foreach (self::SERVER_PACKAGES as $serverPackage) {
+            if (is_dir("$stage/vendor/$serverPackage")) {
+                throw new BuildException("A runtime dependency pulls in $serverPackage; move it to require-dev");
+            }
         }
 
         return $stage;
@@ -126,7 +138,7 @@ final class ComposerVendor
     private static function hasRuntimePackages(\stdClass $manifest): bool
     {
         foreach (array_keys((array) ($manifest->require ?? [])) as $package) {
-            if (str_contains((string) $package, '/') && $package !== 'pocketmine/pocketmine-mp') {
+            if (str_contains((string) $package, '/') && !in_array((string) $package, self::SERVER_PACKAGES, true)) {
                 return true;
             }
         }
