@@ -222,5 +222,86 @@ final class PmmpResolverTest extends TestCase
         $localPhar = "$pluginRoot/local.phar";
         PharWriter::write($localPhar, ['vendor/autoload.php' => "<?php\n"], ['name' => 'PocketMine-MP'], '<?php __HALT_COMPILER();', false);
         self::assertSame("skip=true\nkey=\n", $runHelper($pluginRoot, ['INPUT_PMMP_VERSION' => $localPhar]));
+
+        self::assertSame(
+            "skip=false\nkey=pmmp-phar-v1-axolotl-pm-pocketmine-mp-5.53.0\n",
+            $runHelper($pluginRoot, ['INPUT_PMMP_REPO' => 'axolotl-pm', 'INPUT_PMMP_VERSION' => '5.53.0'])
+        );
+    }
+
+    public function testRepositoryAliasesAndValidation(): void
+    {
+        self::assertSame('pmmp/PocketMine-MP', PmmpResolver::normalizeRepository(''));
+        self::assertSame('pmmp/PocketMine-MP', PmmpResolver::normalizeRepository('pmmp'));
+        self::assertSame('pmmp/PocketMine-MP', PmmpResolver::normalizeRepository('pocketmine'));
+        self::assertSame('axolotl-pm/PocketMine-MP', PmmpResolver::normalizeRepository('axolotl'));
+        self::assertSame('axolotl-pm/PocketMine-MP', PmmpResolver::normalizeRepository('axolotl-pm'));
+        self::assertSame('axolotl-pm/PocketMine-MP', PmmpResolver::normalizeRepository('axolotl-pm/PocketMine-MP'));
+        self::assertSame('org/CustomFork', PmmpResolver::normalizeRepository('org/CustomFork'));
+
+        foreach (['../evil', 'invalid-repo'] as $invalid) {
+            try {
+                PmmpResolver::normalizeRepository($invalid);
+                self::fail("Expected BuildException for repository '$invalid'");
+            } catch (BuildException) {
+                self::addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function testAxolotlPmRepositoryIsolatesCacheFilesKeysAndLabels(): void
+    {
+        $remote = $this->fixture();
+        $this->gitRepository($remote, 'pmmp/PocketMine-MP', ['README.md' => 'pmmp'], ['5.53.0']);
+        $this->gitRepository($remote, 'axolotl-pm/PocketMine-MP', ['README.md' => 'axolotl'], ['5.53.0']);
+
+        $downloads = $this->fixture();
+        foreach (['pmmp/PocketMine-MP' => 'pmmp-core', 'axolotl-pm/PocketMine-MP' => 'axolotl-core'] as $repo => $marker) {
+            $assetDir = "$downloads/$repo/releases/download/5.53.0";
+            mkdir($assetDir, 0777, true);
+            PharWriter::write(
+                "$assetDir/PocketMine-MP.phar",
+                ['vendor/autoload.php' => "<?php // $marker\n"],
+                ['name' => 'PocketMine-MP'],
+                '<?php __HALT_COMPILER();',
+                false
+            );
+        }
+
+        $cache = $this->fixture();
+        $pmmpResolver = new PmmpResolver(
+            new Git("file://$remote"),
+            new Reporter(),
+            $cache,
+            repository: 'pmmp',
+            downloadBaseUrl: "file://$downloads"
+        );
+        $axolotlResolver = new PmmpResolver(
+            new Git("file://$remote"),
+            new Reporter(),
+            $cache,
+            repository: 'axolotl-pm',
+            downloadBaseUrl: "file://$downloads"
+        );
+
+        ob_start();
+        try {
+            $pmmpPhar = $pmmpResolver->resolve(['5.0.0']);
+            self::assertSame("$cache/PocketMine-MP-5.53.0.phar", $pmmpPhar);
+            self::assertSame('pmmp-phar-v1-5.53.0', $pmmpResolver->cacheKey([['5.0.0']]));
+            self::assertSame('5.53.0 (downloaded)', $pmmpResolver->lastLabel());
+
+            $axolotlPhar = $axolotlResolver->resolve(['5.0.0']);
+            self::assertSame("$cache/axolotl-pm-pocketmine-mp-5.53.0.phar", $axolotlPhar);
+            self::assertSame('pmmp-phar-v1-axolotl-pm-pocketmine-mp-5.53.0', $axolotlResolver->cacheKey([['5.0.0']]));
+            self::assertSame('axolotl-pm/PocketMine-MP@5.53.0 (downloaded)', $axolotlResolver->lastLabel());
+            self::assertStringContainsString('axolotl-core', (string) file_get_contents(PmmpResolver::autoloadFile($axolotlPhar)));
+
+            unlink("$downloads/axolotl-pm/PocketMine-MP/releases/download/5.53.0/PocketMine-MP.phar");
+            self::assertSame($axolotlPhar, $axolotlResolver->resolve(['5.0.0']));
+            self::assertSame('axolotl-pm/PocketMine-MP@5.53.0 (cached)', $axolotlResolver->lastLabel());
+        } finally {
+            ob_end_clean();
+        }
     }
 }
