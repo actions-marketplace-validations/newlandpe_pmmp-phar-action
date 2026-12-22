@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests\Phar;
+namespace Newlandpe\PharAction\Tests\Phar;
 
-use ChernegaSergiy\PharAction\Config\ProjectConfig;
-use ChernegaSergiy\PharAction\Phar\SourceCollector;
-use ChernegaSergiy\PharAction\Tests\TestCase;
+use Newlandpe\PharAction\Config\ProjectConfig;
+use Newlandpe\PharAction\Phar\SourceCollector;
+use Newlandpe\PharAction\Tests\TestCase;
 
 final class SourceCollectorTest extends TestCase
 {

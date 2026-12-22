@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests\Library;
+namespace Newlandpe\PharAction\Tests\Library;
 
-use ChernegaSergiy\PharAction\Library\Virion;
-use ChernegaSergiy\PharAction\Tests\TestCase;
+use Newlandpe\PharAction\Library\Virion;
+use Newlandpe\PharAction\Tests\TestCase;
 
 final class VirionTest extends TestCase
 {

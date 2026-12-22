@@ -19,12 +19,12 @@
     },
     "autoload": {
         "psr-4": {
-            "ChernegaSergiy\\PharAction\\": "src/ChernegaSergiy/PharAction/"
+            "Newlandpe\\PharAction\\": "src/Newlandpe/PharAction/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "ChernegaSergiy\\PharAction\\Tests\\": "tests/"
+            "Newlandpe\\PharAction\\Tests\\": "tests/"
         }
     },
     "config": {

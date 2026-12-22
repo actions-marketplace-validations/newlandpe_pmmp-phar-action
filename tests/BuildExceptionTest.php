@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests;
+namespace Newlandpe\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\BuildException;
+use Newlandpe\PharAction\BuildException;
 
 final class BuildExceptionTest extends TestCase
 {

@@ -24,12 +24,12 @@
 
 declare(strict_types=1);
 
-use ChernegaSergiy\PharAction\Analysis\PmmpResolver;
-use ChernegaSergiy\PharAction\Config\ProjectConfig;
-use ChernegaSergiy\PharAction\Config\Yaml;
-use ChernegaSergiy\PharAction\Reporting\Reporter;
-use ChernegaSergiy\PharAction\Support\Git;
-use ChernegaSergiy\PharAction\Support\Paths;
+use Newlandpe\PharAction\Analysis\PmmpResolver;
+use Newlandpe\PharAction\Config\ProjectConfig;
+use Newlandpe\PharAction\Config\Yaml;
+use Newlandpe\PharAction\Reporting\Reporter;
+use Newlandpe\PharAction\Support\Git;
+use Newlandpe\PharAction\Support\Paths;
 
 require __DIR__ . '/../vendor/autoload.php';
 

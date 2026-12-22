@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests\Support;
+namespace Newlandpe\PharAction\Tests\Support;
 
-use ChernegaSergiy\PharAction\BuildException;
-use ChernegaSergiy\PharAction\Support\Paths;
-use ChernegaSergiy\PharAction\Tests\TestCase;
+use Newlandpe\PharAction\BuildException;
+use Newlandpe\PharAction\Support\Paths;
+use Newlandpe\PharAction\Tests\TestCase;
 
 final class PathsTest extends TestCase
 {

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests\Phar;
+namespace Newlandpe\PharAction\Tests\Phar;
 
-use ChernegaSergiy\PharAction\Phar\PharWriter;
-use ChernegaSergiy\PharAction\Tests\TestCase;
+use Newlandpe\PharAction\Phar\PharWriter;
+use Newlandpe\PharAction\Tests\TestCase;
 
 final class PharWriterTest extends TestCase
 {
@@ -73,7 +73,7 @@ final class PharWriterTest extends TestCase
         $target = var_export("$root/Blocked.phar", true);
 
         $script = sprintf(
-            'require %s; try { ChernegaSergiy\PharAction\Phar\PharWriter::write(%s, ["a.txt" => "1"], []); exit(1); } catch (ChernegaSergiy\PharAction\BuildException $e) { echo $e->getMessage(); exit(0); }',
+            'require %s; try { Newlandpe\PharAction\Phar\PharWriter::write(%s, ["a.txt" => "1"], []); exit(1); } catch (Newlandpe\PharAction\BuildException $e) { echo $e->getMessage(); exit(0); }',
             $autoload,
             $target
         );

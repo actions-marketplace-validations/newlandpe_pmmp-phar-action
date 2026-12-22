@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests\Analysis;
+namespace Newlandpe\PharAction\Tests\Analysis;
 
-use ChernegaSergiy\PharAction\Analysis\PluginDepResolver;
-use ChernegaSergiy\PharAction\Phar\PharWriter;
-use ChernegaSergiy\PharAction\Reporting\Reporter;
-use ChernegaSergiy\PharAction\Support\Git;
-use ChernegaSergiy\PharAction\Tests\TestCase;
+use Newlandpe\PharAction\Analysis\PluginDepResolver;
+use Newlandpe\PharAction\Phar\PharWriter;
+use Newlandpe\PharAction\Reporting\Reporter;
+use Newlandpe\PharAction\Support\Git;
+use Newlandpe\PharAction\Tests\TestCase;
 
 final class PluginDepResolverTest extends TestCase
 {
