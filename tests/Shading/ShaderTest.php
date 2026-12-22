@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests\Shading;
+namespace Newlandpe\PharAction\Tests\Shading;
 
-use ChernegaSergiy\PharAction\Shading\Shader;
-use ChernegaSergiy\PharAction\Tests\TestCase;
+use Newlandpe\PharAction\Shading\Shader;
+use Newlandpe\PharAction\Tests\TestCase;
 
 final class ShaderTest extends TestCase
 {

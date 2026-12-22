@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests\Reporting;
+namespace Newlandpe\PharAction\Tests\Reporting;
 
-use ChernegaSergiy\PharAction\Reporting\Reporter;
-use ChernegaSergiy\PharAction\Tests\TestCase;
+use Newlandpe\PharAction\Reporting\Reporter;
+use Newlandpe\PharAction\Tests\TestCase;
 
 final class ReporterTest extends TestCase
 {

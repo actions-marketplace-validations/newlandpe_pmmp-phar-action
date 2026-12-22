@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests;
+namespace Newlandpe\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\Phar\PharWriter;
-use ChernegaSergiy\PharAction\Support\Paths;
+use Newlandpe\PharAction\Phar\PharWriter;
+use Newlandpe\PharAction\Support\Paths;
 
 abstract class TestCase extends \PHPUnit\Framework\TestCase
 {

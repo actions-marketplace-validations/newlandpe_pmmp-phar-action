@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests;
+namespace Newlandpe\PharAction\Tests;
 
-use ChernegaSergiy\PharAction\Analysis\PhpStan;
-use ChernegaSergiy\PharAction\Analysis\PluginDepResolver;
-use ChernegaSergiy\PharAction\Analysis\PmmpResolver;
-use ChernegaSergiy\PharAction\Builder;
-use ChernegaSergiy\PharAction\Config\ProjectConfig;
-use ChernegaSergiy\PharAction\Reporting\Reporter;
-use ChernegaSergiy\PharAction\Support\Git;
+use Newlandpe\PharAction\Analysis\PhpStan;
+use Newlandpe\PharAction\Analysis\PluginDepResolver;
+use Newlandpe\PharAction\Analysis\PmmpResolver;
+use Newlandpe\PharAction\Builder;
+use Newlandpe\PharAction\Config\ProjectConfig;
+use Newlandpe\PharAction\Reporting\Reporter;
+use Newlandpe\PharAction\Support\Git;
 
 final class BuilderTest extends TestCase
 {
@@ -201,7 +201,7 @@ final class BuilderTest extends TestCase
                 }
                 PHP,
         ]);
-        \ChernegaSergiy\PharAction\Phar\PharWriter::write("$root/DepPhar.phar", [
+        \Newlandpe\PharAction\Phar\PharWriter::write("$root/DepPhar.phar", [
             'plugin.yml' => "name: DepPhar\nversion: 1.0.0\nmain: depphar\\Service\napi: 5.0.0\n",
             'src/depphar/Service.php' => "<?php\nnamespace depphar;\nclass Service { public function name(): string { return 'phar'; } }\n",
         ], ['name' => 'DepPhar'], '<?php __HALT_COMPILER();', false);

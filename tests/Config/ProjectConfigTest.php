@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests\Config;
+namespace Newlandpe\PharAction\Tests\Config;
 
-use ChernegaSergiy\PharAction\Config\ProjectConfig;
-use ChernegaSergiy\PharAction\Tests\TestCase;
+use Newlandpe\PharAction\Config\ProjectConfig;
+use Newlandpe\PharAction\Tests\TestCase;
 
 final class ProjectConfigTest extends TestCase
 {

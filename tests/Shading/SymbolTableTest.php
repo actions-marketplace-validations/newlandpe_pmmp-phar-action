@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests\Shading;
+namespace Newlandpe\PharAction\Tests\Shading;
 
-use ChernegaSergiy\PharAction\Shading\SymbolTable;
-use ChernegaSergiy\PharAction\Tests\TestCase;
+use Newlandpe\PharAction\Shading\SymbolTable;
+use Newlandpe\PharAction\Tests\TestCase;
 
 final class SymbolTableTest extends TestCase
 {

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests\Shading;
+namespace Newlandpe\PharAction\Tests\Shading;
 
-use ChernegaSergiy\PharAction\Builder;
-use ChernegaSergiy\PharAction\Config\ProjectConfig;
-use ChernegaSergiy\PharAction\Reporting\Reporter;
-use ChernegaSergiy\PharAction\Support\Git;
-use ChernegaSergiy\PharAction\Tests\TestCase;
+use Newlandpe\PharAction\Builder;
+use Newlandpe\PharAction\Config\ProjectConfig;
+use Newlandpe\PharAction\Reporting\Reporter;
+use Newlandpe\PharAction\Support\Git;
+use Newlandpe\PharAction\Tests\TestCase;
 
 final class VendorShaderTest extends TestCase
 {

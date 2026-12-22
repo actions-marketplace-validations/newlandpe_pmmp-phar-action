@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace ChernegaSergiy\PharAction\Tests\Config;
+namespace Newlandpe\PharAction\Tests\Config;
 
-use ChernegaSergiy\PharAction\BuildException;
-use ChernegaSergiy\PharAction\Config\PluginManifest;
-use ChernegaSergiy\PharAction\Reporting\Reporter;
-use ChernegaSergiy\PharAction\Tests\TestCase;
+use Newlandpe\PharAction\BuildException;
+use Newlandpe\PharAction\Config\PluginManifest;
+use Newlandpe\PharAction\Reporting\Reporter;
+use Newlandpe\PharAction\Tests\TestCase;
 
 final class PluginManifestTest extends TestCase
 {
