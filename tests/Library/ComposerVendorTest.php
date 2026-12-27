@@ -205,13 +205,18 @@ final class ComposerVendorTest extends TestCase
         exec('composer update --no-install --no-interaction --quiet --working-dir=' . escapeshellarg("$root/plugin"), $output, $status);
         self::assertSame(0, $status);
 
+        $vendor = new ComposerVendor(new Reporter(), $this->fixture());
         ob_start();
         try {
-            $files = (new ComposerVendor(new Reporter(), $this->fixture()))->install("$root/plugin", 'demo\\');
+            $stage = $vendor->prepare("$root/plugin", 'demo\\');
+            self::assertNotNull($stage);
+            $files = $vendor->finalize($stage);
         } finally {
             ob_end_clean();
         }
 
+        $lock = json_decode((string) file_get_contents("$stage/composer.lock"), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(['t/runtime'], array_column($lock['packages'], 'name'));
         self::assertArrayHasKey('vendor/t/runtime/R.php', $files);
         self::assertArrayNotHasKey('vendor/t/serveronly/composer.json', $files);
     }
