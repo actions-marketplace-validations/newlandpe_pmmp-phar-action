@@ -45,7 +45,7 @@ use Newlandpe\PharAction\Support\Paths;
 
 final class Builder
 {
-    public const VERSION = '1.5.0';
+    public const VERSION = '1.6.0';
 
     /**
      * @param list<string|array<string, mixed>> $extraDeps
