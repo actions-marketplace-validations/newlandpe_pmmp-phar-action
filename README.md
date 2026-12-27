@@ -108,6 +108,20 @@ require_once $this->getFile() . "vendor/autoload.php";
 - `ext-*` requirements are not checked: your **server** must provide them (for example `ext-grpc` and `ext-protobuf`).
 - Composer scripts and plugins do not run. Commit generated code such as protobuf classes.
 
+### Composer virions
+
+A package in `require` that declares `extra.virion` is injected into the plugin like a virion instead of being bundled in `vendor/`:
+
+```json
+{
+    "extra": { "virion": { "spec": "3.1", "namespace-root": "Vendor\\Library" } }
+}
+```
+
+- Its classes are placed under `src/` and shaded to `<YourNamespace>\libs\Vendor\Library`, so no `require_once` is needed for them.
+- Virions required by a virion are included too. A virion reached only through an ordinary package is not.
+- Files outside `namespace-root` are skipped with a warning, and virions declaring `autoload.files` are rejected.
+
 ### Shading Composer packages
 
 Two plugins bundling different versions of one package would otherwise share whichever class loads first. Enable shading to give your plugin its own copy:
