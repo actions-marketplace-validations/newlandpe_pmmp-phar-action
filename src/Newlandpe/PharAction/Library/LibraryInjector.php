@@ -116,6 +116,73 @@ final class LibraryInjector
         }
     }
 
+    /**
+     * Adds Composer virions to the plugin's src/, shaded under its namespace.
+     *
+     * @param array<string, string>                                   $files   PHAR name => contents
+     * @param array<string, array{directory: string, namespace: string}> $virions see ComposerVendor::virions()
+     */
+    public function injectComposer(array &$files, array $virions, string $namespace, string $sourcePrefix): void
+    {
+        $shades = [];
+        foreach ($virions as $package => ['directory' => $directory, 'namespace' => $antigen]) {
+            $antibody = $namespace . $this->epitope('libs') . $antigen;
+            $shades[$antigen] = $antibody;
+
+            $manifest = json_decode((string) file_get_contents("$directory/composer.json"), true);
+            $autoload = $manifest['autoload'] ?? [];
+            $paths = array_merge((array) ($autoload['classmap'] ?? []), ...array_map(
+                static fn ($path): array => (array) $path,
+                array_values($autoload['psr-4'] ?? [])
+            ));
+            $sources = [];
+            foreach (array_unique($paths) as $path) {
+                $root = rtrim("$directory/$path", '/');
+                foreach (Paths::files($root, $directory) as $file) {
+                    if (str_ends_with($file, '.php')) {
+                        $sources[$file] = (string) file_get_contents($file);
+                    }
+                }
+            }
+            foreach ($sources as $file => $contents) {
+                // The namespace decides the target, which covers both PSR-4 and classmap layouts.
+                if (
+                    preg_match('/^\s*namespace\s+([\w\\\\]+)\s*[;{]/m', $contents, $match) !== 1
+                    || ($match[1] !== $antigen && !str_starts_with($match[1], "$antigen\\"))
+                ) {
+                    $this->reporter->warning("$package: " . basename($file) . ' is outside the namespace root and is skipped');
+                    continue;
+                }
+                $target = $antibody . substr($match[1], strlen($antigen));
+                if ($sourcePrefix !== '' && str_starts_with($target, "$sourcePrefix\\")) {
+                    $target = substr($target, strlen($sourcePrefix) + 1);
+                }
+                $name = 'src/' . str_replace('\\', '/', $target) . '/' . basename($file);
+                if (isset($files[$name])) {
+                    throw new BuildException("Virion $package would overwrite $name");
+                }
+                $files[$name] = $contents;
+            }
+            $this->injected[] = [
+                'name' => $package,
+                'version' => (string) ($manifest['version'] ?? 'composer'),
+                'antigen' => $antigen,
+                'antibody' => $antibody,
+                'origin' => 'composer',
+            ];
+        }
+
+        uksort($shades, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+        foreach ($files as $name => $contents) {
+            if (str_ends_with($name, '.php')) {
+                foreach ($shades as $antigen => $antibody) {
+                    $contents = Shader::shade($contents, $antigen, $antibody);
+                }
+                $files[$name] = $contents;
+            }
+        }
+    }
+
     /** @return list<array{name: string, version: string, antigen: string, antibody: string, origin: string}> */
     public function injected(): array
     {
