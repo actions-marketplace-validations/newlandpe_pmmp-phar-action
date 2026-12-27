@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Newlandpe\PharAction\Tests\Library;
 
+use Newlandpe\PharAction\BuildException;
 use Newlandpe\PharAction\Library\ComposerVendor;
 use Newlandpe\PharAction\Reporting\Reporter;
 use Newlandpe\PharAction\Tests\TestCase;
@@ -182,5 +183,81 @@ final class ComposerVendorTest extends TestCase
 
         self::assertSame(['t/a', 't/b'], array_keys($virions));
         self::assertSame('T\\A', $virions['t/a']['namespace']);
+    }
+
+    public function testServerDependenciesAreStrippedFromTheLock(): void
+    {
+        $root = $this->fixture([
+            'runtime/composer.json' => '{"name":"t/runtime","version":"1.0.0","autoload":{"psr-4":{"R\\\\":""}}}',
+            'runtime/R.php' => '<?php namespace R; class R {}',
+            'server/composer.json' => '{"name":"pocketmine/pocketmine-mp","version":"5.0.0","require":{"t/serveronly":"*"}}',
+            'serveronly/composer.json' => '{"name":"t/serveronly","version":"1.0.0"}',
+            'plugin/composer.json' => (string) json_encode([
+                'require' => ['pocketmine/pocketmine-mp' => '^5.0', 't/runtime' => '^1.0'],
+                'repositories' => [
+                    ['packagist.org' => false],
+                    ['type' => 'path', 'url' => '../runtime'],
+                    ['type' => 'path', 'url' => '../server'],
+                    ['type' => 'path', 'url' => '../serveronly'],
+                ],
+            ]),
+        ]);
+        exec('composer update --no-install --no-interaction --quiet --working-dir=' . escapeshellarg("$root/plugin"), $output, $status);
+        self::assertSame(0, $status);
+
+        ob_start();
+        try {
+            $files = (new ComposerVendor(new Reporter(), $this->fixture()))->install("$root/plugin", 'demo\\');
+        } finally {
+            ob_end_clean();
+        }
+
+        self::assertArrayHasKey('vendor/t/runtime/R.php', $files);
+        self::assertArrayNotHasKey('vendor/t/serveronly/composer.json', $files);
+    }
+
+    public function testInvalidLockIsRejected(): void
+    {
+        $root = $this->fixture([
+            'composer.json' => '{"require":{"t/runtime":"^1.0"}}',
+            'composer.lock' => 'not json',
+        ]);
+
+        $this->expectException(BuildException::class);
+        $this->expectExceptionMessage('composer.lock is not a valid JSON object');
+        (new ComposerVendor(new Reporter(), $this->fixture()))->prepare($root, 'demo\\');
+    }
+
+    public function testNoInstalledPackagesMeansNoVirions(): void
+    {
+        self::assertSame([], (new ComposerVendor(new Reporter(), $this->fixture()))->virions($this->fixture()));
+    }
+
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function unsupportedVirions(): array
+    {
+        return [
+            'no namespace root' => [['extra' => ['virion' => ['spec' => '3.1']]], 'namespace-root'],
+            'autoload.files' => [
+                ['extra' => ['virion' => ['namespace-root' => 'T\\A']], 'autoload' => ['files' => ['f.php']]],
+                'autoload.files',
+            ],
+        ];
+    }
+
+    /** @param array<string, mixed> $package */
+    #[DataProvider('unsupportedVirions')]
+    public function testUnsupportedVirionIsRejected(array $package, string $message): void
+    {
+        $stage = $this->fixture([
+            'composer.json' => '{"require":{"t/a":"^1.0"}}',
+            'vendor/composer/installed.json' => (string) json_encode(['packages' => [
+                ['name' => 't/a', 'install-path' => '../t/a'] + $package,
+            ]]),
+        ]);
+
+        $this->expectException(BuildException::class);
+        $this->expectExceptionMessage($message);
+        (new ComposerVendor(new Reporter(), $this->fixture()))->virions($stage);
     }
 }
