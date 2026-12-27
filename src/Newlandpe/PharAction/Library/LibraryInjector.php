@@ -138,6 +138,10 @@ final class LibraryInjector
             $sources = [];
             foreach (array_unique($paths) as $path) {
                 $root = rtrim("$directory/$path", '/');
+                // Paths::files() checks containment for directories only.
+                if (is_file($root) && !str_starts_with((string) realpath($root), realpath($directory) . '/')) {
+                    throw new BuildException("$package: autoload path $path points outside the package");
+                }
                 foreach ((is_file($root) ? [$root] : array_values(Paths::files($root, $directory))) as $file) {
                     if (str_ends_with($file, '.php')) {
                         $sources[$file] = (string) file_get_contents($file);
