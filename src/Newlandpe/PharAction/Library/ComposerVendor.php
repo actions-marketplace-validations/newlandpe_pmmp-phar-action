@@ -74,24 +74,29 @@ final class ComposerVendor
         mkdir($stage, 0700, true);
         $this->copy($project, $stage);
 
-        if (!is_file("$project/composer.lock")) {
+        $locked = is_file("$project/composer.lock");
+        if (!$locked) {
             unset($manifest->{'require-dev'});
-            if (isset($manifest->require) && $manifest->require instanceof \stdClass) {
-                foreach (self::SERVER_PACKAGES as $serverPackage) {
-                    unset($manifest->require->{$serverPackage});
-                }
-            }
-            // Virions require the server package; the running server provides it.
-            $manifest->replace ??= new \stdClass();
+        }
+        if (isset($manifest->require) && $manifest->require instanceof \stdClass) {
             foreach (self::SERVER_PACKAGES as $serverPackage) {
-                $manifest->replace->{$serverPackage} = '*';
+                unset($manifest->require->{$serverPackage});
             }
-            foreach ($manifest->repositories ?? [] as $repository) {
-                // Relative path repositories would break in the copy.
-                if (($repository->type ?? '') === 'path' && !str_starts_with($repository->url, '/')) {
-                    $repository->url = "$project/{$repository->url}";
-                }
+        }
+        // Virions require the server package; the running server provides it.
+        $manifest->replace ??= new \stdClass();
+        foreach (self::SERVER_PACKAGES as $serverPackage) {
+            $manifest->replace->{$serverPackage} = '*';
+        }
+        foreach ($manifest->repositories ?? [] as $repository) {
+            // Relative path repositories would break in the copy.
+            if (($repository->type ?? '') === 'path' && !str_starts_with($repository->url, '/')) {
+                $repository->url = "$project/{$repository->url}";
             }
+        }
+        if ($locked) {
+            $this->stripServerFromLock("$stage/composer.lock", $manifest);
+        } else {
             $this->reporter->info('No composer.lock: resolving runtime requirements only');
         }
 
@@ -113,6 +118,42 @@ final class ComposerVendor
         }
 
         return $stage;
+    }
+
+    /** Removes the server package, and what only it needs, from the staged lock file. */
+    private function stripServerFromLock(string $lockFile, \stdClass $manifest): void
+    {
+        $lock = json_decode((string) file_get_contents($lockFile), false);
+        if (!$lock instanceof \stdClass) {
+            throw new BuildException('composer.lock is not a valid JSON object');
+        }
+        $packages = [];
+        foreach ($lock->packages ?? [] as $package) {
+            $packages[$package->name] = $package;
+        }
+        $reach = static function (array $queue, array $stop) use ($packages): array {
+            $seen = [];
+            while ($queue !== []) {
+                $name = (string) array_shift($queue);
+                if (!isset($packages[$name]) || isset($seen[$name]) || in_array($name, $stop, true)) {
+                    continue;
+                }
+                $seen[$name] = true;
+                array_push($queue, ...array_keys((array) ($packages[$name]->require ?? [])));
+            }
+            return $seen;
+        };
+        $server = $reach(self::SERVER_PACKAGES, []);
+        if ($server === []) {
+            return;
+        }
+        $needed = $reach(array_keys((array) ($manifest->require ?? [])), self::SERVER_PACKAGES);
+        $drop = array_diff_key($server, $needed);
+        $lock->packages = array_values(array_filter(
+            $lock->packages,
+            static fn (\stdClass $package): bool => !isset($drop[$package->name])
+        ));
+        file_put_contents($lockFile, json_encode($lock, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
     }
 
     /**
