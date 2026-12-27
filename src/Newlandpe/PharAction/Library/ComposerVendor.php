@@ -89,15 +89,21 @@ final class ComposerVendor
             $manifest->replace->{$serverPackage} = '*';
         }
         foreach ($manifest->repositories ?? [] as $repository) {
+            if (($repository->type ?? '') !== 'path') {
+                continue;
+            }
             // Relative path repositories would break in the copy.
-            if (($repository->type ?? '') === 'path' && !str_starts_with($repository->url, '/')) {
+            if (!str_starts_with($repository->url, '/')) {
                 $repository->url = "$project/{$repository->url}";
             }
+            // Symlinked packages would point outside the staging directory.
+            $repository->options ??= new \stdClass();
+            $repository->options->symlink = false;
         }
         if ($locked) {
             $this->stripServerFromLock("$stage/composer.lock", $manifest);
-            // Composer installs from the URL recorded in the lock, not from composer.json.
-            $this->absolutizeLockPaths("$stage/composer.lock", $project);
+            // Composer installs from what the lock records, not from composer.json.
+            $this->stagePathPackages("$stage/composer.lock", $project);
         } else {
             $this->reporter->info('No composer.lock: resolving runtime requirements only');
         }
@@ -122,8 +128,8 @@ final class ComposerVendor
         return $stage;
     }
 
-    /** Points relative path packages in the staged lock file back at the project. */
-    private function absolutizeLockPaths(string $lockFile, string $project): void
+    /** Makes locked path packages resolve from the project and be copied, not symlinked. */
+    private function stagePathPackages(string $lockFile, string $project): void
     {
         $lock = json_decode((string) file_get_contents($lockFile), false);
         if (!$lock instanceof \stdClass) {
@@ -131,10 +137,15 @@ final class ComposerVendor
         }
         $changed = false;
         foreach ($lock->packages ?? [] as $package) {
-            if (($package->dist->type ?? '') === 'path' && !str_starts_with($package->dist->url, '/')) {
-                $package->dist->url = "$project/{$package->dist->url}";
-                $changed = true;
+            if (($package->dist->type ?? '') !== 'path') {
+                continue;
             }
+            if (!str_starts_with($package->dist->url, '/')) {
+                $package->dist->url = "$project/{$package->dist->url}";
+            }
+            $package->{'transport-options'} = (object) ((array) ($package->{'transport-options'} ?? []));
+            $package->{'transport-options'}->symlink = false;
+            $changed = true;
         }
         if ($changed) {
             file_put_contents($lockFile, json_encode($lock, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
@@ -278,8 +289,6 @@ final class ComposerVendor
             unset($env[$secret]);
         }
         $env['COMPOSER_ALLOW_SUPERUSER'] = '1';
-        // Symlinked path packages would point outside the staging directory.
-        $env['COMPOSER_MIRROR_PATH_REPOS'] = '1';
         return $env;
     }
 

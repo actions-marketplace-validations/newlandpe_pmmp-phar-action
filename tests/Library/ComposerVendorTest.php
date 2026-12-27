@@ -7,6 +7,7 @@ namespace Newlandpe\PharAction\Tests\Library;
 use Newlandpe\PharAction\Library\ComposerVendor;
 use Newlandpe\PharAction\Reporting\Reporter;
 use Newlandpe\PharAction\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ComposerVendorTest extends TestCase
 {
@@ -36,7 +37,14 @@ final class ComposerVendorTest extends TestCase
         self::assertStringContainsString('ComposerAutoloaderInit' . md5('demo\\'), $files['vendor/autoload.php']);
     }
 
-    public function testLockedRelativePathPackageIsInstalledIntoTheStage(): void
+    /** @return array<string, array{bool}> */
+    public static function lockStates(): array
+    {
+        return ['with lock' => [true], 'without lock' => [false]];
+    }
+
+    #[DataProvider('lockStates')]
+    public function testSymlinkedRelativePathPackageIsCopiedIntoTheStage(bool $locked): void
     {
         $root = $this->fixture([
             'runtime/composer.json' => '{"name":"t/runtime","version":"1.0.0","autoload":{"psr-4":{"R\\\\":""}}}',
@@ -45,12 +53,14 @@ final class ComposerVendorTest extends TestCase
                 'require' => ['t/runtime' => '^1.0'],
                 'repositories' => [
                     ['packagist.org' => false],
-                    ['type' => 'path', 'url' => '../runtime'],
+                    ['type' => 'path', 'url' => '../runtime', 'options' => ['symlink' => true]],
                 ],
             ]),
         ]);
-        exec('composer update --no-install --no-interaction --quiet --working-dir=' . escapeshellarg("$root/plugin"), $output, $status);
-        self::assertSame(0, $status);
+        if ($locked) {
+            exec('composer update --no-install --no-interaction --quiet --working-dir=' . escapeshellarg("$root/plugin"), $output, $status);
+            self::assertSame(0, $status);
+        }
 
         ob_start();
         try {
