@@ -116,6 +116,45 @@ final class ComposerVendor
     }
 
     /**
+     * Installed packages that declare `extra.virion`, reachable from the project's
+     * `require` through virions only.
+     *
+     * @return array<string, array{directory: string, namespace: string}> keyed by package name
+     */
+    public function virions(string $stage): array
+    {
+        $installedFile = "$stage/vendor/composer/installed.json";
+        if (!is_file($installedFile)) {
+            return [];
+        }
+        $installed = [];
+        foreach (json_decode((string) file_get_contents($installedFile), false)->packages ?? [] as $package) {
+            $installed[$package->name] = $package;
+        }
+
+        $manifest = json_decode((string) file_get_contents("$stage/composer.json"), false);
+        $queue = array_keys((array) ($manifest->require ?? []));
+        $virions = [];
+        while ($queue !== []) {
+            $name = (string) array_shift($queue);
+            $package = $installed[$name] ?? null;
+            if ($package === null || isset($virions[$name]) || !isset($package->extra->virion)) {
+                continue;
+            }
+            $namespace = trim((string) ($package->extra->virion->{'namespace-root'} ?? ''), '\\');
+            if ($namespace === '') {
+                throw new BuildException("Virion $name has no extra.virion.namespace-root");
+            }
+            $virions[$name] = [
+                'directory' => "$stage/vendor/composer/{$package->{'install-path'}}",
+                'namespace' => $namespace,
+            ];
+            array_push($queue, ...array_keys((array) ($package->require ?? [])));
+        }
+        return $virions;
+    }
+
+    /**
      * Applies optional vendor shading and collects the bundled vendor/ files.
      *
      * @return array<string, string> PHAR name => contents
