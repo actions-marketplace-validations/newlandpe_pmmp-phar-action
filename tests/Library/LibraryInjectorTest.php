@@ -56,8 +56,8 @@ final class LibraryInjectorTest extends TestCase
         }
 
         self::assertCount(1, $files);
-        self::assertStringEndsWith('/T/A/A.php', (string) array_key_first($files));
-        self::assertStringStartsNotWith('src/demo/', (string) array_key_first($files));
+        self::assertSame(['src/libs/T/A/A.php'], array_keys($files));
+        self::assertStringContainsString('namespace demo\\libs\\T\\A;', $files['src/libs/T/A/A.php']);
         self::assertStringContainsString('outside the namespace root', implode("\n", $reporter->warnings()));
     }
 
