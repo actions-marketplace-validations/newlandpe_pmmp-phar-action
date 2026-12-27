@@ -81,6 +81,11 @@ final class ComposerVendor
                     unset($manifest->require->{$serverPackage});
                 }
             }
+            // Virions require the server package; the running server provides it.
+            $manifest->replace ??= new \stdClass();
+            foreach (self::SERVER_PACKAGES as $serverPackage) {
+                $manifest->replace->{$serverPackage} = '*';
+            }
             foreach ($manifest->repositories ?? [] as $repository) {
                 // Relative path repositories would break in the copy.
                 if (($repository->type ?? '') === 'path' && !str_starts_with($repository->url, '/')) {
