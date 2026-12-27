@@ -145,6 +145,10 @@ final class ComposerVendor
             if ($namespace === '') {
                 throw new BuildException("Virion $name has no extra.virion.namespace-root");
             }
+            // Shaded code has no autoloader to include these, and vendor/ would point at removed files.
+            if (!empty($package->autoload->files)) {
+                throw new BuildException("Virion $name declares autoload.files, which is not supported");
+            }
             $virions[$name] = [
                 'directory' => "$stage/vendor/composer/{$package->{'install-path'}}",
                 'namespace' => $namespace,
