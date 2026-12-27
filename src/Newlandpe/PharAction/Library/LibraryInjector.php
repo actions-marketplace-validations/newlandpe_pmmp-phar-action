@@ -138,7 +138,7 @@ final class LibraryInjector
             $sources = [];
             foreach (array_unique($paths) as $path) {
                 $root = rtrim("$directory/$path", '/');
-                foreach (Paths::files($root, $directory) as $file) {
+                foreach ((is_file($root) ? [$root] : array_values(Paths::files($root, $directory))) as $file) {
                     if (str_ends_with($file, '.php')) {
                         $sources[$file] = (string) file_get_contents($file);
                     }
