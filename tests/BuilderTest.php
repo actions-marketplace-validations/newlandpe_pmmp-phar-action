@@ -103,6 +103,48 @@ final class BuilderTest extends TestCase
         self::assertStringContainsString('demo\\vendor\\Pkg\\Client', $shadedMain);
     }
 
+    public function testBundlesComposerVirionsIntoThePluginNamespace(): void
+    {
+        $root = $this->fixture([
+            'virion/composer.json' => (string) json_encode([
+                'name' => 't/virion',
+                'version' => '1.0.0',
+                'require' => ['pocketmine/pocketmine-mp' => '^5.0'],
+                'autoload' => ['psr-4' => ['Vir\\' => 'src/']],
+                'extra' => ['virion' => ['spec' => '3.1', 'namespace-root' => 'Vir']],
+            ]),
+            'virion/src/Tool.php' => "<?php\nnamespace Vir;\nclass Tool {}\n",
+            'plugin/plugin.yml' => "name: Demo\nversion: 1.0.0\nmain: demo\\Main\napi: 5.0.0\n",
+            'plugin/composer.json' => (string) json_encode([
+                'require' => ['t/virion' => '^1.0'],
+                'repositories' => [
+                    ['packagist.org' => false],
+                    ['type' => 'path', 'url' => '../virion', 'options' => ['symlink' => false]],
+                ],
+            ]),
+            'plugin/src/demo/Main.php' => "<?php\nnamespace demo;\nuse Vir\\Tool;\nclass Main { public function tool(): Tool { return new Tool(); } }\n",
+        ]);
+        $builder = new Builder("$root/plugin", "$root/build", $this->fixture(), new Reporter(), new Git());
+
+        ob_start();
+        try {
+            $built = $builder->build(new ProjectConfig('Demo', ''));
+        } finally {
+            ob_end_clean();
+        }
+
+        self::assertFileExists("phar://{$built['path']}/src/demo/libs/Vir/Tool.php");
+        self::assertFileDoesNotExist("phar://{$built['path']}/vendor/t/virion/src/Tool.php");
+        self::assertStringContainsString(
+            'namespace demo\\libs\\Vir;',
+            (string) file_get_contents("phar://{$built['path']}/src/demo/libs/Vir/Tool.php")
+        );
+        self::assertStringContainsString(
+            'use demo\\libs\\Vir\\Tool;',
+            (string) file_get_contents("phar://{$built['path']}/src/demo/Main.php")
+        );
+    }
+
     public function testLintPhpstanFalseSkipsPhpstanAnalysis(): void
     {
         $pmmp = $this->fixture() . '/PocketMine-MP.phar';

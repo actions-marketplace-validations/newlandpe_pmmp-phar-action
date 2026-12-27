@@ -74,19 +74,37 @@ final class ComposerVendor
         mkdir($stage, 0700, true);
         $this->copy($project, $stage);
 
-        if (!is_file("$project/composer.lock")) {
+        $locked = is_file("$project/composer.lock");
+        if (!$locked) {
             unset($manifest->{'require-dev'});
-            if (isset($manifest->require) && $manifest->require instanceof \stdClass) {
-                foreach (self::SERVER_PACKAGES as $serverPackage) {
-                    unset($manifest->require->{$serverPackage});
-                }
+        }
+        if (isset($manifest->require) && $manifest->require instanceof \stdClass) {
+            foreach (self::SERVER_PACKAGES as $serverPackage) {
+                unset($manifest->require->{$serverPackage});
             }
-            foreach ($manifest->repositories ?? [] as $repository) {
-                // Relative path repositories would break in the copy.
-                if (($repository->type ?? '') === 'path' && !str_starts_with($repository->url, '/')) {
-                    $repository->url = "$project/{$repository->url}";
-                }
+        }
+        // Virions require the server package; the running server provides it.
+        $manifest->replace ??= new \stdClass();
+        foreach (self::SERVER_PACKAGES as $serverPackage) {
+            $manifest->replace->{$serverPackage} = '*';
+        }
+        foreach ($manifest->repositories ?? [] as $repository) {
+            if (($repository->type ?? '') !== 'path') {
+                continue;
             }
+            // Relative path repositories would break in the copy.
+            if (!str_starts_with($repository->url, '/')) {
+                $repository->url = "$project/{$repository->url}";
+            }
+            // Symlinked packages would point outside the staging directory.
+            $repository->options ??= new \stdClass();
+            $repository->options->symlink = false;
+        }
+        if ($locked) {
+            $this->stripServerFromLock("$stage/composer.lock", $manifest);
+            // Composer installs from what the lock records, not from composer.json.
+            $this->stagePathPackages("$stage/composer.lock", $project);
+        } else {
             $this->reporter->info('No composer.lock: resolving runtime requirements only');
         }
 
@@ -108,6 +126,109 @@ final class ComposerVendor
         }
 
         return $stage;
+    }
+
+    /** Makes locked path packages resolve from the project and be copied, not symlinked. */
+    private function stagePathPackages(string $lockFile, string $project): void
+    {
+        $lock = json_decode((string) file_get_contents($lockFile), false);
+        if (!$lock instanceof \stdClass) {
+            throw new BuildException('composer.lock is not a valid JSON object');
+        }
+        $changed = false;
+        foreach ($lock->packages ?? [] as $package) {
+            if (($package->dist->type ?? '') !== 'path') {
+                continue;
+            }
+            if (!str_starts_with($package->dist->url, '/')) {
+                $package->dist->url = "$project/{$package->dist->url}";
+            }
+            $package->{'transport-options'} = (object) ((array) ($package->{'transport-options'} ?? []));
+            $package->{'transport-options'}->symlink = false;
+            $changed = true;
+        }
+        if ($changed) {
+            file_put_contents($lockFile, json_encode($lock, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        }
+    }
+
+    /** Removes the server package, and what only it needs, from the staged lock file. */
+    private function stripServerFromLock(string $lockFile, \stdClass $manifest): void
+    {
+        $lock = json_decode((string) file_get_contents($lockFile), false);
+        if (!$lock instanceof \stdClass) {
+            throw new BuildException('composer.lock is not a valid JSON object');
+        }
+        $packages = [];
+        foreach ($lock->packages ?? [] as $package) {
+            $packages[$package->name] = $package;
+        }
+        $reach = static function (array $queue, array $stop) use ($packages): array {
+            $seen = [];
+            while ($queue !== []) {
+                $name = (string) array_shift($queue);
+                if (!isset($packages[$name]) || isset($seen[$name]) || in_array($name, $stop, true)) {
+                    continue;
+                }
+                $seen[$name] = true;
+                array_push($queue, ...array_keys((array) ($packages[$name]->require ?? [])));
+            }
+            return $seen;
+        };
+        $server = $reach(self::SERVER_PACKAGES, []);
+        if ($server === []) {
+            return;
+        }
+        $needed = $reach(array_keys((array) ($manifest->require ?? [])), self::SERVER_PACKAGES);
+        $drop = array_diff_key($server, $needed);
+        $lock->packages = array_values(array_filter(
+            $lock->packages,
+            static fn (\stdClass $package): bool => !isset($drop[$package->name])
+        ));
+        file_put_contents($lockFile, json_encode($lock, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
+     * Installed packages that declare `extra.virion`, reachable from the project's
+     * `require` through virions only.
+     *
+     * @return array<string, array{directory: string, namespace: string}> keyed by package name
+     */
+    public function virions(string $stage): array
+    {
+        $installedFile = "$stage/vendor/composer/installed.json";
+        if (!is_file($installedFile)) {
+            return [];
+        }
+        $installed = [];
+        foreach (json_decode((string) file_get_contents($installedFile), false)->packages ?? [] as $package) {
+            $installed[$package->name] = $package;
+        }
+
+        $manifest = json_decode((string) file_get_contents("$stage/composer.json"), false);
+        $queue = array_keys((array) ($manifest->require ?? []));
+        $virions = [];
+        while ($queue !== []) {
+            $name = (string) array_shift($queue);
+            $package = $installed[$name] ?? null;
+            if ($package === null || isset($virions[$name]) || !isset($package->extra->virion)) {
+                continue;
+            }
+            $namespace = trim((string) ($package->extra->virion->{'namespace-root'} ?? ''), '\\');
+            if ($namespace === '') {
+                throw new BuildException("Virion $name has no extra.virion.namespace-root");
+            }
+            // Shaded code has no autoloader to include these, and vendor/ would point at removed files.
+            if (!empty($package->autoload->files)) {
+                throw new BuildException("Virion $name declares autoload.files, which is not supported");
+            }
+            $virions[$name] = [
+                'directory' => "$stage/vendor/composer/{$package->{'install-path'}}",
+                'namespace' => $namespace,
+            ];
+            array_push($queue, ...array_keys((array) ($package->require ?? [])));
+        }
+        return $virions;
     }
 
     /**

@@ -45,7 +45,7 @@ use Newlandpe\PharAction\Support\Paths;
 
 final class Builder
 {
-    public const VERSION = '1.5.0';
+    public const VERSION = '1.6.0';
 
     /**
      * @param list<string|array<string, mixed>> $extraDeps
@@ -100,6 +100,8 @@ final class Builder
         $shader = $this->vendorShader($project, $manifest->namespacePrefix());
         $composer = new ComposerVendor($this->reporter, $this->workDirectory);
         $stage = $composer->prepare($directory, $manifest->namespacePrefix());
+        $virions = $stage === null ? [] : $composer->virions($stage);
+        $injector->injectComposer($files, $virions, $manifest->namespacePrefix(), $manifest->sourcePrefix);
         $phpstanReport = $this->analyse(
             $project,
             $directory,
@@ -109,6 +111,14 @@ final class Builder
             $manifest
         );
         $vendor = $stage === null ? [] : $composer->finalize($stage, $shader);
+        // Virions already live under src/, so their vendor/ copies are not bundled.
+        foreach (array_keys($virions) as $package) {
+            $vendor = array_filter(
+                $vendor,
+                static fn (string $name): bool => !str_starts_with($name, "vendor/$package/"),
+                ARRAY_FILTER_USE_KEY
+            );
+        }
         if ($shader !== null) {
             foreach ($files as $name => $contents) {
                 if (str_ends_with($name, '.php')) {
