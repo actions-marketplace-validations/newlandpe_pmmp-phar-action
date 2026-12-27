@@ -134,6 +134,10 @@ final class BuilderTest extends TestCase
         }
 
         self::assertFileExists("phar://{$built['path']}/src/demo/libs/Vir/Tool.php");
+        self::assertStringContainsString(
+            'namespace demo\\libs\\Vir;',
+            (string) file_get_contents("phar://{$built['path']}/src/demo/libs/Vir/Tool.php")
+        );
         self::assertFileDoesNotExist("phar://{$built['path']}/vendor/t/virion/src/Tool.php");
         self::assertStringContainsString(
             'use demo\\libs\\Vir\\Tool;',
