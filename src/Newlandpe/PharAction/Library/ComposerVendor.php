@@ -96,6 +96,8 @@ final class ComposerVendor
         }
         if ($locked) {
             $this->stripServerFromLock("$stage/composer.lock", $manifest);
+            // Composer installs from the URL recorded in the lock, not from composer.json.
+            $this->absolutizeLockPaths("$stage/composer.lock", $project);
         } else {
             $this->reporter->info('No composer.lock: resolving runtime requirements only');
         }
@@ -118,6 +120,25 @@ final class ComposerVendor
         }
 
         return $stage;
+    }
+
+    /** Points relative path packages in the staged lock file back at the project. */
+    private function absolutizeLockPaths(string $lockFile, string $project): void
+    {
+        $lock = json_decode((string) file_get_contents($lockFile), false);
+        if (!$lock instanceof \stdClass) {
+            throw new BuildException('composer.lock is not a valid JSON object');
+        }
+        $changed = false;
+        foreach ($lock->packages ?? [] as $package) {
+            if (($package->dist->type ?? '') === 'path' && !str_starts_with($package->dist->url, '/')) {
+                $package->dist->url = "$project/{$package->dist->url}";
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            file_put_contents($lockFile, json_encode($lock, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        }
     }
 
     /** Removes the server package, and what only it needs, from the staged lock file. */
@@ -257,6 +278,8 @@ final class ComposerVendor
             unset($env[$secret]);
         }
         $env['COMPOSER_ALLOW_SUPERUSER'] = '1';
+        // Symlinked path packages would point outside the staging directory.
+        $env['COMPOSER_MIRROR_PATH_REPOS'] = '1';
         return $env;
     }
 

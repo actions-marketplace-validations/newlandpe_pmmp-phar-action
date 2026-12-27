@@ -36,6 +36,32 @@ final class ComposerVendorTest extends TestCase
         self::assertStringContainsString('ComposerAutoloaderInit' . md5('demo\\'), $files['vendor/autoload.php']);
     }
 
+    public function testLockedRelativePathPackageIsInstalledIntoTheStage(): void
+    {
+        $root = $this->fixture([
+            'runtime/composer.json' => '{"name":"t/runtime","version":"1.0.0","autoload":{"psr-4":{"R\\\\":""}}}',
+            'runtime/R.php' => '<?php namespace R; class R {}',
+            'plugin/composer.json' => (string) json_encode([
+                'require' => ['t/runtime' => '^1.0'],
+                'repositories' => [
+                    ['packagist.org' => false],
+                    ['type' => 'path', 'url' => '../runtime'],
+                ],
+            ]),
+        ]);
+        exec('composer update --no-install --no-interaction --quiet --working-dir=' . escapeshellarg("$root/plugin"), $output, $status);
+        self::assertSame(0, $status);
+
+        ob_start();
+        try {
+            $files = (new ComposerVendor(new Reporter(), $this->fixture()))->install("$root/plugin", 'demo\\');
+        } finally {
+            ob_end_clean();
+        }
+
+        self::assertArrayHasKey('vendor/t/runtime/R.php', $files);
+    }
+
     public function testSanitizedEnvStripsTokens(): void
     {
         $secrets = [
