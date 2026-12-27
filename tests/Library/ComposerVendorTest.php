@@ -128,4 +128,23 @@ final class ComposerVendorTest extends TestCase
         self::assertArrayHasKey('vendor/t/runtime/R.php', $files);
         self::assertArrayNotHasKey('vendor/axolotl-pm/pocketmine-mp/composer.json', $files);
     }
+
+    public function testVirionsAreFoundOnlyThroughAChainOfVirions(): void
+    {
+        $virion = static fn (string $namespace): array => ['virion' => ['spec' => '3.1', 'namespace-root' => $namespace]];
+        $stage = $this->fixture([
+            'composer.json' => (string) json_encode(['require' => ['t/a' => '^1.0', 't/plain' => '^1.0']]),
+            'vendor/composer/installed.json' => (string) json_encode(['packages' => [
+                ['name' => 't/a', 'install-path' => '../t/a', 'extra' => $virion('T\\A'), 'require' => ['t/b' => '*']],
+                ['name' => 't/b', 'install-path' => '../t/b', 'extra' => $virion('T\\B')],
+                ['name' => 't/plain', 'install-path' => '../t/plain', 'require' => ['t/hidden' => '*']],
+                ['name' => 't/hidden', 'install-path' => '../t/hidden', 'extra' => $virion('T\\Hidden')],
+            ]]),
+        ]);
+
+        $virions = (new ComposerVendor(new Reporter(), $this->fixture()))->virions($stage);
+
+        self::assertSame(['t/a', 't/b'], array_keys($virions));
+        self::assertSame('T\\A', $virions['t/a']['namespace']);
+    }
 }
