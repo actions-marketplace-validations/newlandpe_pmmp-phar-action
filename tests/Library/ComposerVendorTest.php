@@ -166,6 +166,42 @@ final class ComposerVendorTest extends TestCase
         self::assertArrayNotHasKey('vendor/axolotl-pm/pocketmine-mp/composer.json', $files);
     }
 
+    public function testAltayCorePackageIsSkippedAndStrippedLikePocketMineMp(): void
+    {
+        $onlyCore = $this->fixture([
+            'plugin/composer.json' => (string) json_encode([
+                'require' => ['altayofficial/altay' => '^5.0'],
+            ]),
+        ]);
+
+        self::assertSame([], (new ComposerVendor(new Reporter(), $this->fixture()))->install("$onlyCore/plugin", 'demo\\'));
+
+        $withRuntime = $this->fixture([
+            'runtime/composer.json' => '{"name":"t/runtime","version":"1.0.0","autoload":{"psr-4":{"R\\\\":""}}}',
+            'runtime/R.php' => '<?php namespace R; class R {}',
+            'server/composer.json' => '{"name":"altayofficial/altay","version":"5.46.1","require":{"ext-chunkutils2":"^0.3"}}',
+            'plugin/composer.json' => (string) json_encode([
+                'require' => ['altayofficial/altay' => '^5.0', 't/runtime' => '^1.0'],
+                'repositories' => [
+                    ['packagist.org' => false],
+                    ['type' => 'path', 'url' => '../runtime', 'options' => ['symlink' => false]],
+                    ['type' => 'path', 'url' => '../server'],
+                ],
+            ]),
+        ]);
+
+        ob_start();
+        try {
+            $files = (new ComposerVendor(new Reporter(), $this->fixture()))->install("$withRuntime/plugin", 'demo\\');
+        } finally {
+            ob_end_clean();
+        }
+
+        self::assertArrayHasKey('vendor/autoload.php', $files);
+        self::assertArrayHasKey('vendor/t/runtime/R.php', $files);
+        self::assertArrayNotHasKey('vendor/altayofficial/altay/composer.json', $files);
+    }
+
     public function testVirionsAreFoundOnlyThroughAChainOfVirions(): void
     {
         $virion = static fn (string $namespace): array => ['virion' => ['spec' => '3.1', 'namespace-root' => $namespace]];
