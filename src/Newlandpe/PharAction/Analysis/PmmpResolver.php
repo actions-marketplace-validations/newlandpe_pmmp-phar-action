@@ -42,6 +42,12 @@ final class PmmpResolver
         'pocketmine-mp' => 'pmmp/PocketMine-MP',
         'axolotl' => 'axolotl-pm/PocketMine-MP',
         'axolotl-pm' => 'axolotl-pm/PocketMine-MP',
+        'altay' => 'altayofficial/Altay',
+    ];
+
+    /** Release assets of the servers that do not name theirs PocketMine-MP.phar, by lowercase repository. */
+    private const ASSET_NAMES = [
+        'altayofficial/altay' => 'Altay.phar',
     ];
 
     private const MAX_CANDIDATES = 5;
@@ -92,7 +98,7 @@ final class PmmpResolver
             $tag = self::normalizeTagOverride($override);
             $result = $this->download($tag);
             if ($result === null) {
-                $source = $this->isDefaultRepository() ? 'PocketMine-MP.phar' : "{$this->repository} PocketMine-MP.phar";
+                $source = $this->isDefaultRepository() ? $this->assetName() : "{$this->repository} {$this->assetName()}";
                 throw new BuildException("Could not download $source for version $tag");
             }
             $this->logResolved($tag, $result['cached']);
@@ -107,7 +113,7 @@ final class PmmpResolver
                 return $result['path'];
             }
         }
-        $source = $this->isDefaultRepository() ? 'PocketMine-MP.phar' : "{$this->repository} PocketMine-MP.phar";
+        $source = $this->isDefaultRepository() ? $this->assetName() : "{$this->repository} {$this->assetName()}";
         throw new BuildException("Could not download $source for API $target");
     }
 
@@ -184,6 +190,11 @@ final class PmmpResolver
         return strcasecmp($this->repository, self::DEFAULT_REPOSITORY) === 0;
     }
 
+    private function assetName(): string
+    {
+        return self::ASSET_NAMES[strtolower($this->repository)] ?? 'PocketMine-MP.phar';
+    }
+
     private function repositorySlug(): string
     {
         return strtolower(str_replace('/', '-', $this->repository));
@@ -245,7 +256,7 @@ final class PmmpResolver
             mkdir($this->cacheDirectory, 0700, true);
         }
 
-        $url = rtrim($this->downloadBaseUrl, '/') . "/{$this->repository}/releases/download/$tag/PocketMine-MP.phar";
+        $url = rtrim($this->downloadBaseUrl, '/') . "/{$this->repository}/releases/download/$tag/" . $this->assetName();
         $tmp = "$target." . bin2hex(random_bytes(4)) . '.tmp.phar';
         $command = ['curl', '-fsSL', '-o', $tmp];
         $useStdin = $this->token !== '' && str_starts_with($url, 'https://github.com/');

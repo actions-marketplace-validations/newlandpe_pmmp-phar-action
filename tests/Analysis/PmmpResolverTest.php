@@ -229,6 +229,42 @@ final class PmmpResolverTest extends TestCase
         );
     }
 
+    public function testAltayRepositoryDownloadsItsOwnAssetName(): void
+    {
+        $remote = $this->fixture();
+        $this->gitRepository($remote, 'altayofficial/Altay', ['README.md' => 'altay'], ['5.46.1', 'nightly']);
+
+        $downloads = $this->fixture();
+        $assetDir = "$downloads/altayofficial/Altay/releases/download/5.46.1";
+        mkdir($assetDir, 0777, true);
+        PharWriter::write(
+            "$assetDir/Altay.phar",
+            ['vendor/autoload.php' => "<?php\n"],
+            ['name' => 'Altay'],
+            '<?php __HALT_COMPILER();',
+            false
+        );
+
+        $cache = $this->fixture();
+        $resolver = new PmmpResolver(
+            new Git("file://$remote"),
+            new Reporter(),
+            $cache,
+            repository: 'altay',
+            downloadBaseUrl: "file://$downloads"
+        );
+
+        ob_start();
+        try {
+            $path = $resolver->resolve(['5.0.0']);
+        } finally {
+            ob_end_clean();
+        }
+
+        self::assertSame("$cache/altayofficial-altay-5.46.1.phar", $path);
+        self::assertSame('altayofficial/Altay@5.46.1 (downloaded)', $resolver->lastLabel());
+    }
+
     public function testRepositoryAliasesAndValidation(): void
     {
         self::assertSame('pmmp/PocketMine-MP', PmmpResolver::normalizeRepository(''));
@@ -237,6 +273,7 @@ final class PmmpResolverTest extends TestCase
         self::assertSame('axolotl-pm/PocketMine-MP', PmmpResolver::normalizeRepository('axolotl'));
         self::assertSame('axolotl-pm/PocketMine-MP', PmmpResolver::normalizeRepository('axolotl-pm'));
         self::assertSame('axolotl-pm/PocketMine-MP', PmmpResolver::normalizeRepository('axolotl-pm/PocketMine-MP'));
+        self::assertSame('altayofficial/Altay', PmmpResolver::normalizeRepository('altay'));
         self::assertSame('org/CustomFork', PmmpResolver::normalizeRepository('org/CustomFork'));
 
         foreach (['../evil', 'invalid-repo'] as $invalid) {
