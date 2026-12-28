@@ -43,6 +43,7 @@ final class ComposerVendor
     private const SERVER_PACKAGES = [
         'pocketmine/pocketmine-mp',
         'axolotl-pm/pocketmine-mp',
+        'altayofficial/altay',
     ];
 
     public function __construct(private readonly Reporter $reporter, private readonly string $workDirectory)
