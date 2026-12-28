@@ -62,7 +62,7 @@ inputs:
     required: false
     default: ''
   pmmp-repo:
-    description: 'GitHub repository (owner/repo) or preset (pmmp, axolotl-pm) for the PocketMine-MP PHAR used by PHPStan'
+    description: 'GitHub repository (owner/repo) or preset (pmmp, axolotl-pm, altay) for the PocketMine-MP PHAR used by PHPStan'
     required: false
     default: 'pmmp/PocketMine-MP'
   pmmp-cache:

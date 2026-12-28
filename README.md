@@ -3,7 +3,7 @@
 [![Test](https://github.com/newlandpe/pmmp-phar-action/actions/workflows/test.yml/badge.svg)](https://github.com/newlandpe/pmmp-phar-action/actions/workflows/test.yml)
 [![Test Coverage](https://img.shields.io/codecov/c/github/newlandpe/pmmp-phar-action?label=Test%20Coverage&logo=codecov)](https://app.codecov.io/gh/newlandpe/pmmp-phar-action)
 
-A GitHub Action that builds PocketMine-MP and Axolotl-PM plugin and virion PHARs the way Poggit CI did, using the `.poggit.yml` you already have.
+A GitHub Action that builds PocketMine-MP, Axolotl-PM and Altay plugin and virion PHARs the way Poggit CI did, using the `.poggit.yml` you already have.
 
 ## Usage
 
@@ -67,7 +67,7 @@ jobs:
 | `phpstan-timeout`| `600`              | Maximum time in seconds for PHPStan analysis (`0` disables) |
 | `phpstan-fail`   | `false`            | Fail the build on PHPStan issues, independent of `strict` |
 | `pmmp-version`   | latest for `api`   | PocketMine-MP release tag or PHAR path for PHPStan        |
-| `pmmp-repo`      | `pmmp/PocketMine-MP` | Server PHAR repository (`owner/repo`) or preset (`pmmp`, `axolotl-pm`) for PHPStan |
+| `pmmp-repo`      | `pmmp/PocketMine-MP` | Server PHAR repository (`owner/repo`) or preset (`pmmp`, `axolotl-pm`, `altay`) for PHPStan |
 | `pmmp-cache`     | `true`             | Cache `PocketMine-MP.phar` across CI runs for PHPStan     |
 | `php-extensions` |                    | Extra PHP extensions for `setup-php`, comma-separated     |
 
@@ -103,7 +103,7 @@ Runtime packages from `require` are bundled in `vendor/`. Your plugin has to loa
 require_once $this->getFile() . "vendor/autoload.php";
 ```
 
-- Without `composer.lock`, `require-dev` is removed in a temporary copy before installing. Composer otherwise resolves it even with `--no-dev`, and PocketMine-MP / Axolotl-PM then demands extensions such as `ext-chunkutils2` that the runner does not have. Both `pocketmine/pocketmine-mp` and `axolotl-pm/pocketmine-mp` are treated as server core packages and excluded from bundling.
+- Without `composer.lock`, `require-dev` is removed in a temporary copy before installing. Composer otherwise resolves it even with `--no-dev`, and PocketMine-MP / Axolotl-PM then demands extensions such as `ext-chunkutils2` that the runner does not have. `pocketmine/pocketmine-mp`, `axolotl-pm/pocketmine-mp` and `altayofficial/altay` are treated as server core packages and excluded from bundling.
 - With `composer.lock`, the locked versions are installed.
 - `ext-*` requirements are not checked: your **server** must provide them (for example `ext-grpc` and `ext-protobuf`).
 - Composer scripts and plugins do not run. Commit generated code such as protobuf classes.
@@ -144,7 +144,7 @@ projects:
 
 Static analysis runs on every project before virion and Composer shading, reporting findings as warnings (which fail the build when `strict: 'true'`), or as errors that fail the build when `phpstan-fail: 'true'` is set without enforcing `strict` on style lints.
 
-- **PocketMine-MP, Axolotl-PM & extensions**: The latest `PocketMine-MP.phar` release matching the project's `api` is downloaded and cached across CI runs via `actions/cache` keyed by the resolved repository and version (disable with `pmmp-cache: 'false'`), alongside bundled stubs for PocketMine-MP's C extensions (`pmmpthread`, `chunkutils2`, `encoding`, `leveldb`, `crypto`, `morton`, `igbinary`, `libdeflate`, `xxhash`). Override the version or local PHAR path with `pmmp-version`, and target Axolotl-PM or any compatible fork with `pmmp-repo` (presets: `pmmp`, `axolotl-pm`, or any GitHub `owner/repo`):
+- **PocketMine-MP, Axolotl-PM, Altay & extensions**: The latest `PocketMine-MP.phar` (`Altay.phar` for Altay) release matching the project's `api` is downloaded and cached across CI runs via `actions/cache` keyed by the resolved repository and version (disable with `pmmp-cache: 'false'`), alongside bundled stubs for PocketMine-MP's C extensions (`pmmpthread`, `chunkutils2`, `encoding`, `leveldb`, `crypto`, `morton`, `igbinary`, `libdeflate`, `xxhash`). Override the version or local PHAR path with `pmmp-version`, and target Axolotl-PM, Altay or any compatible fork with `pmmp-repo` (presets: `pmmp`, `axolotl-pm`, `altay`, or any GitHub `owner/repo`):
   ```yaml
   - uses: newlandpe/pmmp-phar-action@v1
     with:
